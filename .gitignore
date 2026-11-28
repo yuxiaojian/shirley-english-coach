@@ -1,0 +1,16 @@
+# private notes and the real deployment details (see private/README.md)
+private/
+
+# secrets
+.env
+!.env.example
+
+# the learner's data and caches (never commit)
+recordings/
+logs/
+.tts_cache/
+__pycache__/
+
+# local tools
+.claude/settings.local.json
+.DS_Store

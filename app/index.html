@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shirley · English Coach</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --paper: #f3ede1;
+    --paper-2: #ebe3d4;
+    --ink: #24211c;
+    --ink-2: #6b645a;
+    --ink-3: #9a9285;
+    --line: #d8cfbf;
+    --green: #2f7d5b;
+    --red: #b5523b;
+    --serif: "Source Serif 4", "Source Serif Pro", Georgia, "Noto Serif SC", "Songti SC", "STSong", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #e9e6e0; font-family: var(--sans); color: var(--ink); }
+  body { display: flex; justify-content: center; align-items: center; }
+  .phone {
+    position: relative; width: 100%; max-width: 430px; height: 100vh; height: 100dvh; max-height: 900px;  /* dvh: the visible area, so the buttons sit above Chrome's toolbar */
+    background: var(--paper); display: flex; flex-direction: column; overflow: hidden;
+  }
+  @media (min-width: 600px) { .phone { border-radius: 28px; height: 92vh; box-shadow: 0 0 0 10px #1f1f1f, 0 20px 60px rgba(0,0,0,.25); } }
+
+  /* top indicator: two pages */
+  .tabs { display: flex; justify-content: center; gap: 28px; padding: 14px 0 6px; }
+  .tabs button { all: unset; cursor: pointer; padding: 6px 4px; }
+  .tabs span { display: block; width: 44px; height: 3px; border-radius: 2px; background: var(--line); transition: background .2s; }
+  .tabs button[aria-selected="true"]:first-child span { background: var(--green); }
+  .tabs button[aria-selected="true"]:last-child span { background: var(--red); }
+  .tabs button:focus-visible { outline: 2px solid var(--ink-3); border-radius: 4px; }
+
+  .pages { flex: 1; display: flex; width: 200%; transition: transform .28s ease; min-height: 0; }
+  .pages.review { transform: translateX(-50%); }
+  .page { width: 50%; height: 100%; overflow-y: auto; padding: 8px 24px 24px; }
+
+  /* coach stream */
+  .empty-coach { margin-top: 30%; color: var(--ink-2); font-family: var(--serif); font-size: 22px; line-height: 1.5; }
+  .empty-coach small { display: block; margin-top: 14px; font-family: var(--sans); font-size: 14px; color: var(--ink-3); }
+  .turn { padding: 18px 0 22px; border-bottom: 1px solid var(--line); }
+  .turn:last-child { border-bottom: 0; }
+  /* swipe a turn left to reveal Delete */
+  .turn { position: relative; overflow: hidden; }
+  .turn-inner { position: relative; z-index: 1; background: var(--paper); touch-action: pan-y; transition: transform .2s ease; }
+  .turn.dragging .turn-inner { transition: none; }
+  .turn.swiped .turn-inner { transform: translateX(-96px); }
+  .turn .del { all: unset; cursor: pointer; position: absolute; z-index: 0; top: 0; bottom: 0; right: 0; width: 96px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: var(--red); color: #fff; font-size: 15px; font-weight: 600; }
+  .turn .del small { font-size: 11px; font-weight: 400; opacity: .9; }
+  .heard { display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; font-size: 17px; color: var(--ink); text-align: right; }
+  .heard button { flex: none; }
+  .label { margin: 16px 0 4px 26px; font-size: 13px; color: var(--ink-2); }
+  .eng { display: flex; gap: 10px; align-items: baseline; font-family: var(--serif); font-size: 22px; line-height: 1.35; }
+  .tip { margin: 10px 0 0 26px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+  .natural-badge { margin: 16px 0 4px 26px; font-size: 13px; color: var(--green); }
+  .sayit { margin: 16px 0 0 26px; }
+  .sayit-btn { all: unset; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink); padding: 6px 12px; border: 1px solid var(--line); border-radius: 18px; }
+  .sayit-btn.rec { border-color: var(--red); color: var(--red); }
+  .sayit-result { margin-top: 10px; font-family: var(--serif); font-size: 19px; line-height: 1.5; }
+  .w-ok { color: var(--green); }
+  .w-miss { color: var(--red); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .sayit-note { font-family: var(--sans); font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+  .timing { margin: 10px 0 0 26px; font-size: 11px; color: var(--ink-3); }
+  .play { all: unset; cursor: pointer; flex: none; width: 18px; color: var(--ink); font-size: 14px; line-height: 1; }
+  .play.ghost { color: var(--ink-2); }
+  .play:focus-visible, .sayit-btn:focus-visible { outline: 2px solid var(--ink-3); border-radius: 4px; }
+
+  /* older turns collapse to one line */
+  .turn.old .label, .turn.old .tip, .turn.old .sayit, .turn.old .timing, .turn.old .natural-badge { display: none; }
+  .turn.old .heard { font-size: 14px; color: var(--ink-2); }
+  .turn.old .eng { font-size: 17px; margin-top: 6px; }
+  .turn.old { cursor: pointer; padding: 12px 0; }
+
+  .thinking { padding: 18px 0; color: var(--ink-3); font-size: 15px; }
+  .thinking::after { content: "…"; animation: dots 1.2s steps(3) infinite; }
+  @keyframes dots { 0% { content: "."; } 33% { content: ".."; } 66% { content: "..."; } }
+
+  /* bottom bar */
+  .bar { display: grid; grid-template-columns: 52px 1fr 1fr 52px; align-items: center; gap: 8px; padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--paper); }
+  .speak small { display: block; font-size: 11px; color: var(--ink-2); font-weight: 400; }
+  .speak .txt { line-height: 1.15; text-align: left; }
+  .speak.ask { background: rgba(47,125,91,.07); border-color: var(--green); }
+  .speak.ask.rec { border-color: var(--red); background: rgba(181,82,59,.06); }
+  .speak[disabled] { opacity: .35; cursor: default; }
+  .reply-label { margin: 18px 0 4px 26px; font-size: 13px; color: var(--green); }
+  .reply { display: flex; gap: 10px; align-items: baseline; font-family: var(--serif); font-size: 18px; line-height: 1.45; color: var(--ink); }
+  .turn.old .reply-label, .turn.old .reply { display: none; }
+  .bar .side { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--ink-2); }
+  .bar .side svg { width: 20px; height: 20px; }
+  .speak { all: unset; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px; height: 50px; border: 1.5px solid var(--ink); border-radius: 4px; font-size: 16px; }
+  .speak svg { width: 16px; height: 16px; }
+  .speak.rec { border-color: var(--red); color: var(--red); background: rgba(181,82,59,.06); }
+  .speak.busy { opacity: .5; cursor: progress; }
+  .speak:focus-visible, .bar .side:focus-visible { outline: 2px solid var(--ink-3); }
+  .level { height: 3px; background: var(--red); width: 0; transition: width .08s; border-radius: 2px; }
+
+  /* type box */
+  .typebox { display: none; padding: 10px 16px 0; background: var(--paper); }
+  .typebox.open { display: flex; gap: 8px; }
+  .typebox input { flex: 1; font: 17px var(--sans); padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; background: #fbf8f2; color: var(--ink); }
+  .typebox button { all: unset; cursor: pointer; padding: 0 12px; border: 1px solid var(--ink); border-radius: 4px; font-size: 15px; white-space: nowrap; flex: none; display: flex; align-items: center; }
+  .typebox #typeask { border-color: var(--green); background: rgba(47,125,91,.07); }
+  .typebox input { min-width: 0; }
+
+  /* review */
+  .rv-head { font-size: 14px; color: var(--ink-2); padding-top: 4px; }
+  .rv-empty h2 { font-family: var(--serif); font-weight: 400; font-size: 26px; margin: 48px 0 16px; }
+  .rv-empty p { font-size: 16px; line-height: 1.6; color: var(--ink-2); margin: 0; }
+  .rv-card { margin-top: 40px; }
+  .rv-front { font-size: 22px; line-height: 1.5; font-family: var(--serif); }
+  .rv-hint { margin-top: 10px; font-size: 14px; color: var(--ink-3); }
+  .rv-back { margin-top: 26px; }
+  .rv-actions { display: flex; gap: 8px; margin-top: 28px; flex-wrap: wrap; }
+  .rv-actions button, .rv-show { all: unset; cursor: pointer; padding: 9px 14px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
+  .rv-show { border-color: var(--ink); margin-top: 26px; display: inline-block; }
+  .rv-actions button:focus-visible, .rv-show:focus-visible { outline: 2px solid var(--ink-3); }
+  .rv-limit { all: unset; cursor: pointer; display: block; margin: 36px auto 0; font-size: 16px; text-align: center; }
+
+  /* settings sheet */
+  .sheet { position: absolute; inset: 0; background: rgba(36,33,28,.25); display: none; align-items: flex-end; }
+  .sheet.open { display: flex; }
+  .sheet-inner { width: 100%; background: var(--paper); border-radius: 14px 14px 0 0; padding: 20px 24px 28px; }
+  .sheet h3 { margin: 0 0 14px; font-size: 16px; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .row select, .row input[type=number] { font: 15px var(--sans); padding: 4px 6px; background: #fbf8f2; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); }
+  .row input[type=number] { width: 64px; }
+  .sheet .done { all: unset; cursor: pointer; display: block; text-align: center; margin-top: 18px; padding: 10px; border: 1px solid var(--ink); border-radius: 4px; }
+  .sheet .meta { margin-top: 14px; font-size: 12px; color: var(--ink-3); line-height: 1.5; }
+  .linkish { all: unset; cursor: pointer; color: var(--red); font-size: 13px; }
+
+  .toast { position: absolute; left: 16px; right: 16px; bottom: 100px; background: #2b2722; color: #f3ede1; padding: 12px 14px; border-radius: 6px; font-size: 14px; display: none; }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <nav class="tabs" role="tablist" aria-label="Pages">
+    <button role="tab" aria-selected="true" aria-label="Coach" id="tab-coach"><span></span></button>
+    <button role="tab" aria-selected="false" aria-label="Review" id="tab-review"><span></span></button>
+  </nav>
+
+  <div class="pages" id="pages">
+    <section class="page" id="coach" aria-label="Coach">
+      <div class="empty-coach" id="empty-coach">
+        说中文，或者说英文。<br>Shirley 会告诉你母语者会怎么说。
+        <small><b>翻译</b>：只告诉你英文怎么说。<b>提问</b>：英文 + 回答你的问题。<br>
+        Translate gives the natural English. Ask also answers you. (Keys: Space / A)</small>
+      </div>
+      <div id="stream"></div>
+    </section>
+    <section class="page" id="review" aria-label="Review"></section>
+  </div>
+
+  <div class="typebox" id="typebox">
+    <input id="typein" type="text" placeholder="打字也可以 · Type Chinese or English" autocomplete="off" aria-label="Type a sentence">
+    <button id="typesend" title="Enter">翻译</button>
+    <button id="typeask" title="Ctrl/⌘ + Enter">提问</button>
+  </div>
+  <div class="level" id="level"></div>
+  <div class="bar">
+    <button class="side" id="btn-type" aria-label="Type">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>
+      Type
+    </button>
+    <button class="speak" id="btn-translate" aria-label="Translate only: speak, get the natural English">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      <span class="txt"><span class="lbl">翻译 Translate</span><small class="sub">只说英文怎么讲</small></span>
+    </button>
+    <button class="speak ask" id="btn-ask" aria-label="Ask: get the natural English and an answer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v11H9l-5 4z"/><path d="M10 9.5a2 2 0 1 1 2.5 1.9V12M12 14.2v.01"/></svg>
+      <span class="txt"><span class="lbl">提问 Ask</span><small class="sub">英文 + 回答</small></span>
+    </button>
+    <button class="side" id="btn-settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      Settings
+    </button>
+  </div>
+
+  <div class="sheet" id="sheet" role="dialog" aria-label="Settings">
+    <div class="sheet-inner">
+      <h3>Settings</h3>
+      <div class="row"><label for="s-tip">提示语言 Tip language</label>
+        <select id="s-tip"><option value="zh">中文</option><option value="en">English</option></select></div>
+      <div class="row"><label for="s-voice">Shirley's voice</label><select id="s-voice"></select></div>
+      <div class="row"><label for="s-slow">慢速 Slow and clear</label><input id="s-slow" type="checkbox"></div>
+      <div class="row"><label for="s-limit">每日新增上限 New cards per day</label><input id="s-limit" type="number" min="1" max="30"></div>
+      <div class="row"><label for="s-engine">提问引擎 Ask engine</label>
+        <select id="s-engine"><option value="rt">Realtime</option><option value="rt-mini">Realtime mini (cheaper)</option><option value="classic">Classic</option></select></div>
+      <div class="row"><label for="s-timing">Show timings and cost (testing)</label><input id="s-timing" type="checkbox"></div>
+      <button class="done" id="s-done">Done</button>
+      <div class="meta" id="s-meta"></div>
+      <div class="meta"><button class="linkish" id="s-clear">Clear conversation</button></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  // ---------- storage (wrapped: storage can be unavailable) ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('shirley.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('shirley.' + k, JSON.stringify(v)); } catch {} },
+  };
+  // askEngine: 'rt' (Realtime), 'rt-mini' (Realtime mini) or 'classic' (transcribe → chat → speech)
+  const settings = Object.assign({ tip: 'zh', voice: 'coral', slow: false, limit: 5, timing: true, askEngine: 'rt' }, store.get('settings', {}));
+  let CFG = { rt_models: [], rt_available: false };
+  const saveSettings = () => store.set('settings', settings);
+
+  // ---------- toast ----------
+  let toastTimer;
+  function toast(msg, ms = 5000) {
+    if (noToken) { msg = NO_TOKEN_MSG; ms = 15000; }   // after a 401, that is the only message worth showing
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+  }
+
+  // ---------- server calls: every /api request goes through api() ----------
+  // The hosted server needs the device token. The one-time setup link (?t=<token>) makes the server set an
+  // HttpOnly cookie and strip the token from the URL; the browser then sends the cookie on every request.
+  // A token kept in localStorage 'shirley.token' (an older setup, or a future native shell) is sent as a header too.
+  let noToken = false;
+  const NO_TOKEN_MSG = '需要设备密钥，请联系管理员设置。 · This device isn\u2019t set up yet. Ask whoever set it up for you.';
+  async function api(path, opts = {}) {
+    const headers = Object.assign({}, opts.headers);
+    const token = store.get('token', '');
+    if (token) headers['X-Shirley-Token'] = token;
+    const r = await fetch(path, Object.assign({}, opts, { headers }));
+    if (r.status === 401) { noToken = true; toast(NO_TOKEN_MSG); throw new Error(NO_TOKEN_MSG); }
+    return r;
+  }
+
+  // ---------- audio playback ----------
+  let current = null, queueToken = 0;
+  function play(src) {
+    queueToken++;
+    if (current) { current.pause(); }
+    current = new Audio(src);
+    current.play().catch(() => {});
+    return current;
+  }
+  // Play clips one after another (the English, then Shirley's reply). A new play() cancels the rest.
+  function playSeq(srcs) {
+    const list = srcs.filter(Boolean); if (!list.length) return;
+    const a = play(list[0]); const token = queueToken;
+    if (list.length > 1) a.addEventListener('ended', () => { if (token === queueToken) playSeq(list.slice(1)); });
+  }
+  const ttsCache = new Map();
+  async function speak(text, clip) {
+    if (!text) return;
+    if (direct()) { if (clip) playClip(clip + ':shirley'); else toast('这句没有录音 · No recording for this one.'); return; }
+    if (ttsCache.has(text)) return play(ttsCache.get(text));
+    const r = await api(`/api/tts?voice=${encodeURIComponent(settings.voice)}&slow=${settings.slow ? 1 : 0}`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    if (!r.ok) { toast('Could not play voice.'); return; }
+    const url = URL.createObjectURL(await r.blob());
+    ttsCache.set(text, url); play(url);
+  }
+
+  // ---------- recording with silence auto-stop ----------
+  let stream = null, audioCtx = null;
+  async function getMic() {
+    if (stream) return stream;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    return stream;
+  }
+  function pickMime() {
+    const opts = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+    return opts.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+  }
+  // Returns a controller {stop()} and resolves onDone(blob) when finished.
+  async function record(onDone, { maxMs = 30000, silenceMs = 1500 } = {}) {
+    const s = await getMic();
+    const mime = pickMime();
+    const rec = new MediaRecorder(s, mime ? { mimeType: mime } : undefined);
+    const chunks = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaStreamSource(s);
+    const an = audioCtx.createAnalyser(); an.fftSize = 1024; src.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let heardVoice = false, lastLoud = performance.now(), stopped = false;
+    const started = performance.now();
+    const tick = () => {
+      if (stopped) return;
+      an.getFloatTimeDomainData(buf);
+      let sum = 0; for (const v of buf) sum += v * v;
+      const rms = Math.sqrt(sum / buf.length);
+      $('level').style.width = Math.min(100, rms * 600) + '%';
+      const now = performance.now();
+      if (rms > 0.02) { heardVoice = true; lastLoud = now; }
+      if ((heardVoice && now - lastLoud > silenceMs) || now - started > maxMs) return ctl.stop();
+      requestAnimationFrame(tick);
+    };
+    rec.onstop = () => {
+      src.disconnect(); $('level').style.width = '0';
+      const blob = new Blob(chunks, { type: (rec.mimeType || mime || 'audio/webm') });
+      onDone(heardVoice ? blob : null);
+    };
+    const ctl = { stop() { if (!stopped) { stopped = true; rec.state !== 'inactive' && rec.stop(); } } };
+    rec.start(); requestAnimationFrame(tick);
+    return ctl;
+  }
+
+  // ---------- coach turns ----------
+  const history = store.get('history', []);   // [{heard, english, tip, mode, ...}]
+  let busy = false, recCtl = null, activeBtn = null;
+  const SPEAK_BTNS = { translate: 'btn-translate', ask: 'btn-ask' };
+  const SUBS = { translate: '只说英文怎么讲', ask: '英文 + 回答' };
+
+  // state: idle | rec | busy; which: 'translate' | 'ask' (the button that was pressed)
+  function setSpeakState(state, which) {
+    for (const [k, id] of Object.entries(SPEAK_BTNS)) {
+      const b = $(id), mine = k === which;
+      b.classList.toggle('rec', state === 'rec' && mine);
+      b.classList.toggle('busy', (state === 'busy' || state === 'connecting') && mine);
+      b.disabled = state !== 'idle' && !mine;
+      b.querySelector('.sub').textContent = !mine || state === 'idle' ? SUBS[k]
+        : state === 'rec' ? '在听… 再点一下结束' : state === 'connecting' ? '连接中…' : '想一想…';
+    }
+  }
+
+  function collapseOld() {
+    document.querySelectorAll('#stream .turn').forEach((el) => el.classList.add('old'));
+  }
+
+  function fmtTiming(t) {
+    const parts = [];
+    if (t.engine) parts.push(t.engine);
+    for (const [k, v] of Object.entries(t.timings || {})) parts.push(`${k.replace('_ms', '')} ${v}ms`);
+    if (t.cost != null) parts.push(`≈ $${t.cost.toFixed(4)} audio`);
+    return parts.join(' · ');
+  }
+  function updateTiming(el, t) { const x = el && el.querySelector('.timing'); if (x) x.textContent = fmtTiming(t); }
+
+  function renderTurn(t, { live = false, ownAudioUrl = null } = {}) {
+    $('empty-coach').style.display = 'none';
+    const el = document.createElement('article');
+    el.className = 'turn';
+    const heardPlay = ownAudioUrl || t.clip ? `<button class="play ghost" aria-label="Play my recording">▷</button>` : '';
+    const label = t.mode === 'polish' ? 'More natural' : 'In English';
+    const natural = t.mode === 'natural' ? `<div class="natural-badge">✓ Sounds natural</div>` : `<div class="label">${label}</div>`;
+    const timing = settings.timing ? `<div class="timing">${esc(fmtTiming(t))}</div>` : '';
+    el.innerHTML = `<button class="del" aria-label="Delete this one"><span>删除</span><small>Delete</small></button><div class="turn-inner">
+      <div class="heard">${heardPlay}<span>${esc(t.heard)}</span></div>
+      ${t.english ? `${natural}<div class="eng"><button class="play" aria-label="Play">▶</button><span>${esc(t.english)}</span></div>` : ''}
+      ${t.tip ? `<div class="tip">${esc(t.tip)}</div>` : ''}
+      ${t.pronunciation ? `<div class="tip">发音 · ${esc(t.pronunciation)}</div>` : ''}
+      ${t.english ? `<div class="sayit"><button class="sayit-btn">Say it · 跟读</button><div class="sayit-result"></div></div>` : ''}
+      ${t.reply ? `<div class="reply-label">Shirley 回答</div><div class="reply"><button class="play" aria-label="Play the answer">▶</button><span>${esc(t.reply)}</span></div>` : ''}
+      ${timing}</div>`;
+    if (ownAudioUrl || t.clip) el.querySelector('.heard .play').onclick = (e) => {
+      e.stopPropagation(); if (ownAudioUrl) play(ownAudioUrl); else playClip(t.clip + ':me'); };
+    // Direct mode: ▶ plays Shirley's stored answer for this turn (one clip: the English, then the reply on Ask).
+    const p = el.querySelector('.eng .play');
+    if (p) p.onclick = (e) => { e.stopPropagation(); speak(t.english, t.clip); };
+    const rp = el.querySelector('.reply .play');
+    if (rp) rp.onclick = (e) => { e.stopPropagation(); speak(t.reply, t.clip); };
+    const sb = el.querySelector('.sayit-btn');
+    if (sb) sb.onclick = (e) => { e.stopPropagation(); sayIt(t.english, sb, el.querySelector('.sayit-result')); };
+    el.addEventListener('click', () => { if (el.classList.contains('old')) { collapseOld(); el.classList.remove('old'); } });
+    enableSwipe(el, t);
+    $('stream').appendChild(el);
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return el;
+  }
+
+  // ---------- swipe left to delete a turn (from the screen, the history and its clips on the phone) ----------
+  const SWIPE_OPEN = 96;
+  function closeSwipes(except) {
+    document.querySelectorAll('#stream .turn.swiped').forEach((x) => { if (x !== except) x.classList.remove('swiped'); });
+  }
+  function enableSwipe(el, t) {
+    const inner = el.querySelector('.turn-inner');
+    let x0 = null, y0 = 0, dx = 0, horiz = false, moved = false;
+    inner.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      x0 = e.clientX; y0 = e.clientY; dx = 0; horiz = false; moved = false;   // moved: set once a swipe starts
+    });
+    inner.addEventListener('pointermove', (e) => {
+      if (x0 == null) return;
+      const ddx = e.clientX - x0, ddy = e.clientY - y0;
+      if (!horiz) {
+        if (Math.abs(ddx) < 10 && Math.abs(ddy) < 10) return;
+        if (Math.abs(ddy) >= Math.abs(ddx)) { x0 = null; return; }   // a vertical scroll, not a swipe
+        horiz = true; moved = true; el.classList.add('dragging'); closeSwipes(el);
+        try { inner.setPointerCapture(e.pointerId); } catch {}
+      }
+      const base = el.classList.contains('swiped') ? -SWIPE_OPEN : 0;
+      dx = Math.min(0, Math.max(-SWIPE_OPEN * 1.4, base + ddx));
+      inner.style.transform = `translateX(${dx}px)`;
+    });
+    const end = () => {
+      if (x0 == null) return;
+      x0 = null; inner.style.transform = ''; el.classList.remove('dragging');
+      if (horiz) el.classList.toggle('swiped', dx < -SWIPE_OPEN / 2);
+    };
+    inner.addEventListener('pointerup', end);
+    inner.addEventListener('pointercancel', end);
+    // a swipe isn't a tap; a tap on an open row just closes it
+    inner.addEventListener('click', (e) => {
+      if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; return; }   // the click that ends a swipe
+      if (el.classList.contains('swiped')) { e.stopPropagation(); e.preventDefault(); el.classList.remove('swiped'); }
+    }, true);
+    el.querySelector('.del').onclick = (e) => { e.stopPropagation(); deleteTurn(el, t); };
+  }
+  function deleteTurn(el, t) {
+    const i = history.indexOf(t);
+    if (i >= 0) { history.splice(i, 1); store.set('history', history.slice(-50)); }
+    if (t.clip) clips.del(t.clip);
+    el.remove();
+    if (!document.querySelector('#stream .turn')) $('empty-coach').style.display = '';
+    toast('已删除 · Deleted.', 2500);
+  }
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.turn.swiped')) closeSwipes(); });
+
+  // which: 'translate' (English only) or 'ask' (English + Shirley's answer)
+  async function sendTurn(body, contentType, ownAudioUrl, which) {
+    busy = true; setSpeakState('busy', which); collapseOld();
+    const wait = document.createElement('div'); wait.className = 'thinking'; wait.textContent = 'Shirley is thinking';
+    $('stream').appendChild(wait); $('empty-coach').style.display = 'none';
+    try {
+      const q = `tip=${settings.tip}&voice=${encodeURIComponent(settings.voice)}&slow=${settings.slow ? 1 : 0}&answer=${which === 'ask' ? 1 : 0}`;
+      const r = await api('/api/turn?' + q, { method: 'POST', headers: { 'Content-Type': contentType }, body });
+      const t = await r.json();
+      wait.remove();
+      if (!r.ok) throw new Error(t.error || 'Request failed');
+      if (t.mode === 'empty' || !t.heard) { toast('没听清，再说一次？ Didn’t catch that — try again.'); return; }
+      const a1 = t.audio_b64 ? 'data:audio/mpeg;base64,' + t.audio_b64 : '';
+      const a2 = t.reply_audio_b64 ? 'data:audio/mpeg;base64,' + t.reply_audio_b64 : '';
+      if (a1 && t.speak === t.english) ttsCache.set(t.english, a1);
+      if (a2) ttsCache.set(t.reply, a2);
+      playSeq([a1, a2]);
+      const { audio_b64, reply_audio_b64, ...keep } = t;
+      renderTurn(keep, { live: true, ownAudioUrl });   // the same object as in history, so Delete can find it
+      history.push(keep); store.set('history', history.slice(-50));
+      if (t.card_keep && t.english && t.card_front) addCard(t.card_front, t.english, t.tip);
+    } catch (err) {
+      wait.remove(); toast(err.message);
+    } finally {
+      busy = false; setSpeakState('idle');
+    }
+  }
+
+  // Direct mode (hosted): every button uses Realtime; there is no Classic.
+  const useRealtime = () => direct() || (settings.askEngine !== 'classic' && CFG.rt_available);
+
+  async function startSpeaking(which, forceClassic = false) {
+    if (busy) return;
+    if (noToken) { toast(NO_TOKEN_MSG); return; }
+    if (recCtl) { if (activeBtn === which) recCtl.stop(); return; }
+    if (current) current.pause();
+    rtSilence();   // a new tap always interrupts Shirley
+    if (direct()) return rtStart(which);
+    if (which === 'ask' && useRealtime() && !forceClassic) return rtStart('ask');
+    activeBtn = which;
+    try {
+      setSpeakState('rec', which);
+      recCtl = await record((blob) => {
+        recCtl = null; setSpeakState('idle');
+        if (!blob) { toast('没听到声音 · No speech heard.'); return; }
+        sendTurn(blob, blob.type || 'audio/webm', URL.createObjectURL(blob), which);
+      });
+    } catch (err) {
+      recCtl = null; setSpeakState('idle');
+      toast('Microphone blocked. Allow mic access for localhost in the browser.');
+    }
+  }
+  $('btn-translate').onclick = () => startSpeaking('translate');
+  $('btn-ask').onclick = () => startSpeaking('ask');
+
+  // ---------- phone storage: clips in IndexedDB, the cost/timing log in localStorage ----------
+  // Direct mode keeps her recording and Shirley's spoken answer for each turn on the phone (never on a server).
+  // Ids are `<turn id>:me` and `<turn id>:shirley`. The oldest clips are dropped above CLIP_CAP_BYTES.
+  const CLIP_CAP_BYTES = 60 * 1024 * 1024;
+  const idbReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const clips = {
+    db: null,
+    open() {
+      if (!this.db) this.db = new Promise((res, rej) => {
+        const r = indexedDB.open('shirley', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('clips', { keyPath: 'id' });
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      }).catch(() => null);   // no IndexedDB: replays just aren't kept
+      return this.db;
+    },
+    async put(id, blob, meta = {}) {
+      const db = await this.open(); if (!db || !blob || !blob.size) return;
+      await idbReq(db.transaction('clips', 'readwrite').objectStore('clips').put(Object.assign({ id, blob, size: blob.size, ts: Date.now() }, meta)));
+      await this.trim(db);
+    },
+    async get(id) {
+      const db = await this.open(); if (!db || !id) return null;
+      try { return await idbReq(db.transaction('clips').objectStore('clips').get(id)); } catch { return null; }
+    },
+    async del(turnId) {   // a turn's two clips: hers and Shirley's
+      const db = await this.open(); if (!db || !turnId) return;
+      const os = db.transaction('clips', 'readwrite').objectStore('clips');
+      os.delete(turnId + ':me'); os.delete(turnId + ':shirley');
+    },
+    async trim(db) {
+      const all = (await idbReq(db.transaction('clips').objectStore('clips').getAll())).sort((a, b) => a.ts - b.ts);
+      let total = all.reduce((n, c) => n + (c.size || 0), 0);
+      const os = db.transaction('clips', 'readwrite').objectStore('clips');
+      for (const c of all) { if (total <= CLIP_CAP_BYTES) break; os.delete(c.id); total -= c.size || 0; }
+    },
+  };
+  async function playClip(id) {
+    const c = await clips.get(id);
+    if (!c) { toast('这句没有录音 · No recording for this one.'); return; }
+    const a = play(URL.createObjectURL(c.blob));
+    if (settings.slow && !c.slow) a.playbackRate = 0.85;   // recorded at normal pace, replayed slow
+  }
+  function logCost(entry) {   // direct mode: the cost and timing log stays on the phone
+    const log = store.get('costlog', []); log.push(entry); store.set('costlog', log.slice(-300));
+  }
+  function rtCost(model, u) {
+    const [pin, pout] = (CFG.rt_prices || {})[model] || [0, 0];
+    const ai = ((u || {}).input_token_details || {}).audio_tokens || 0, ao = ((u || {}).output_token_details || {}).audio_tokens || 0;
+    return Math.round((ai * pin + ao * pout) / 1e6 * 1e5) / 1e5;
+  }
+
+  // ---------- Realtime over WebRTC ----------
+  // Laptop: only Ask uses it, and the server relays the SDP (/api/realtime/connect).
+  // Direct (CFG.direct; always when hosted): Translate, Ask and Say it all use it. The page asks the server for a
+  // short-lived client secret (POST /api/session?kind=…) and sends its SDP offer to OpenAI (calls_url) itself, so
+  // her audio and text never pass through the server.
+  // One coach turn: tap → mic opens → tap again (or a pause) → audio committed → the model must call show_card →
+  // the card appears → the model is asked to read the card aloud. Tapping again at any point interrupts Shirley.
+  // Each kind keeps its own session for follow-ups; sessions close after a few idle minutes.
+  const conns = {};   // 'translate' | 'ask' | 'sayit' -> { pc, dc, track, audio, remote, key, ... }
+  const rt = { turn: null };
+  const RT_IDLE_MS = 3 * 60e3;
+  let sayCtl = null, shirleyRec = null;
+  const direct = () => !!CFG.direct;
+  const connError = '暂时连不上，请稍后再试。 · Couldn’t reach Shirley’s voice service. Try again soon.';
+
+  const rtModel = () => (settings.askEngine === 'rt-mini' ? (CFG.rt_models[1] || CFG.rt_models[0]) : CFG.rt_models[0]);
+  const connKey = (kind) => (kind === 'sayit' ? 'sayit' : [kind, settings.tip, settings.voice, settings.slow, rtModel()].join('|'));
+  function rtSend(c, ev) { if (c && c.dc && c.dc.readyState === 'open') c.dc.send(JSON.stringify(ev)); }
+  function rtClose(kind) {
+    if (!kind) { Object.keys(conns).forEach(rtClose); return; }
+    const c = conns[kind]; if (!c) return;
+    delete conns[kind];
+    try { c.dc && c.dc.close(); } catch {}
+    try { c.pc && c.pc.close(); } catch {}
+    try { c.track && c.track.stop(); } catch {}
+    try { c.audio && c.audio.remove(); } catch {}
+    if (c.waiter) c.waiter.reject(new Error(connError));
+  }
+  function stopShirleyRec() {
+    const r = shirleyRec; shirleyRec = null;
+    if (r && r.state !== 'inactive') try { r.stop(); } catch {}
+  }
+  function rtSilence() {
+    for (const c of Object.values(conns)) {
+      if (c.inResponse) rtSend(c, { type: 'response.cancel' });
+      if (c.speaking) rtSend(c, { type: 'output_audio_buffer.clear' });
+      c.speaking = false;
+    }
+    stopShirleyRec();
+  }
+  setInterval(() => {
+    for (const [k, c] of Object.entries(conns))
+      if (!c.connecting && !rt.turn && !recCtl && !sayCtl && Date.now() - c.lastUse > RT_IDLE_MS) rtClose(k);
+  }, 30000);
+
+  async function rtRelaySdp(sdp) {   // laptop: the server mints the secret and relays the SDP
+    const q = `tip=${settings.tip}&voice=${encodeURIComponent(settings.voice)}&slow=${settings.slow ? 1 : 0}&model=${encodeURIComponent(rtModel())}`;
+    const r = await api('/api/realtime/connect?' + q, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: sdp });
+    if (!r.ok) { let m = 'Realtime connection failed'; try { m = (await r.json()).error || m; } catch {} throw new Error(m); }
+    return r.text();
+  }
+  async function rtDirectSdp(kind, sdp) {   // direct: a client secret from the server, then the SDP straight to OpenAI
+    const q = new URLSearchParams({ kind, tip: settings.tip, voice: settings.voice, slow: settings.slow ? '1' : '0', model: rtModel() });
+    const r = await api('/api/session?' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    let j = {}; try { j = await r.json(); } catch {}
+    if (!r.ok || !j.value || !j.calls_url) throw new Error(j.error || connError);
+    const a = await fetch(j.calls_url, { method: 'POST', body: sdp,
+      headers: { Authorization: 'Bearer ' + j.value, 'Content-Type': 'application/sdp' } }).catch(() => null);
+    if (!a || !a.ok) throw new Error(connError);
+    return a.text();
+  }
+
+  async function rtConnect(kind) {
+    const key = connKey(kind);
+    let c = conns[kind];
+    if (c && c.key === key && c.connecting) return c.connecting;
+    if (c && c.key === key && c.dc && c.dc.readyState === 'open') return;
+    rtClose(kind);
+    c = conns[kind] = { kind, key, lastUse: Date.now(), speaking: false, inResponse: false };
+    c.connecting = (async () => {
+      const mic = await getMic();
+      const pc = new RTCPeerConnection(); c.pc = pc;
+      c.audio = document.createElement('audio'); c.audio.autoplay = true; c.audio.hidden = true; document.body.appendChild(c.audio);
+      pc.ontrack = (e) => { c.remote = e.streams[0]; c.audio.srcObject = e.streams[0]; };
+      // A clone of the mic track, muted except while she is talking (tap-to-talk).
+      const track = mic.getAudioTracks()[0].clone(); track.enabled = false; c.track = track;
+      pc.addTrack(track, new MediaStream([track]));
+      const dc = pc.createDataChannel('oai-events'); c.dc = dc;
+      dc.addEventListener('message', (e) => { try { rtEvent(c, JSON.parse(e.data)); } catch (err) { console.warn(err); } });
+      const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+      const answer = direct() ? await rtDirectSdp(kind, offer.sdp) : await rtRelaySdp(offer.sdp);
+      await pc.setRemoteDescription({ type: 'answer', sdp: answer });
+      await new Promise((res, rej) => {
+        if (dc.readyState === 'open') return res();
+        dc.addEventListener('open', res, { once: true });
+        setTimeout(() => rej(new Error('Realtime connection timed out.')), 10000);
+      });
+      pc.addEventListener('connectionstatechange', () => {
+        if (conns[kind] === c && ['failed', 'closed', 'disconnected'].includes(pc.connectionState)) rtClose(kind);
+      });
+    })();
+    try { await c.connecting; } catch (e) { if (conns[kind] === c) rtClose(kind); throw e; } finally { c.connecting = null; }
+  }
+
+  // Connect (or reuse the session). On the laptop a failed Ask falls back to Classic; direct mode just says so.
+  async function rtReady(kind) {
+    const which = kind === 'sayit' ? null : kind;
+    busy = true; if (which) setSpeakState('connecting', which);
+    try { await rtConnect(kind); conns[kind].lastUse = Date.now(); return true; }
+    catch (err) { toast(direct() ? err.message : `${err.message} — Classic is answering this one.`); return false; }
+    finally { busy = false; if (which) setSpeakState('idle'); }
+  }
+
+  function rtNewTurn(kind, extra) {
+    if (rt.turn) rtFinish();
+    busy = true; setSpeakState('busy', kind); collapseOld();
+    const wait = document.createElement('div'); wait.className = 'thinking'; wait.textContent = 'Shirley is thinking';
+    $('stream').appendChild(wait); $('empty-coach').style.display = 'none';
+    const conn = conns[kind]; conn.lastUse = Date.now();
+    rt.turn = Object.assign({ kind, conn, id: String(Date.now()), t0: performance.now(), wait, usage: {}, timings: {},
+                              handled: new Set(), card: null, view: null, el: null },
+      extra, { timer: setTimeout(() => rtFail('Shirley took too long — try again.'), 20000) });
+  }
+
+  // The card step. Translate also asks for text only (the session default too): no voice until the read-aloud.
+  const cardRequest = (kind) => ({ type: 'response.create', response: kind === 'translate'
+    ? { tool_choice: 'required', output_modalities: ['text'] } : { tool_choice: 'required' } });
+
+  async function rtStart(kind) {
+    if (!(await rtReady(kind))) return direct() ? undefined : startSpeaking(kind, true);
+    const c = conns[kind];
+    activeBtn = kind;
+    rtSend(c, { type: 'input_audio_buffer.clear' });
+    c.track.enabled = true;
+    setSpeakState('rec', kind);
+    try {
+      recCtl = await record((blob) => {   // local recorder: level meter, pause detection, her own replay
+        recCtl = null;
+        if (!blob) {
+          c.track.enabled = false; rtSend(c, { type: 'input_audio_buffer.clear' });
+          setSpeakState('idle'); toast('没听到声音 · No speech heard.'); return;
+        }
+        rtNewTurn(kind, { blob, ownUrl: URL.createObjectURL(blob) });
+        setTimeout(() => {   // let the last ~250 ms of audio arrive over WebRTC before committing
+          c.track && (c.track.enabled = false);
+          rtSend(c, { type: 'input_audio_buffer.commit' });
+          rtSend(c, cardRequest(kind));
+          if (rt.turn) rt.turn.t0 = performance.now();
+        }, 250);
+      });
+    } catch {
+      c.track.enabled = false; recCtl = null; setSpeakState('idle'); toast('Microphone blocked.');
+    }
+  }
+
+  async function rtText(kind, text) {
+    rtSilence();
+    if (!(await rtReady(kind))) return direct() ? undefined : sendTurn(JSON.stringify({ text }), 'application/json', null, kind);
+    rtNewTurn(kind, {});
+    const c = conns[kind];
+    rtSend(c, { type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } });
+    rtSend(c, cardRequest(kind));
+  }
+
+  function rtEvent(c, ev) {
+    const T = rt.turn && rt.turn.conn === c ? rt.turn : null;
+    switch (ev.type) {
+      case 'response.created': c.inResponse = true; break;
+      case 'output_audio_buffer.started':
+        c.speaking = true;
+        if (T && T.card && T.timings.voice_ms == null) { T.timings.voice_ms = Math.round(performance.now() - T.t0); updateTiming(T.el, T.view); }
+        if (T && T.card && direct()) startShirleyRec(c, T);
+        break;
+      case 'output_audio_buffer.stopped': case 'output_audio_buffer.cleared': c.speaking = false; stopShirleyRec(); break;
+      case 'response.function_call_arguments.done': if (T) rtOnCall(T, ev.call_id, ev.name, ev.arguments); break;
+      case 'response.done': c.inResponse = false; if (T) rtOnDone(T, ev.response || {}); break;
+      // Say it (a transcription session): the final transcript of the committed audio.
+      case 'conversation.item.input_audio_transcription.completed': if (c.waiter) c.waiter.resolve(ev.transcript || ''); break;
+      case 'conversation.item.input_audio_transcription.failed': if (c.waiter) c.waiter.reject(new Error('Check failed — try again.')); break;
+      case 'error':
+        if (c.waiter) c.waiter.reject(new Error((ev.error && ev.error.message) || 'Check failed'));
+        else if (T) rtFail((ev.error && ev.error.message) || 'Realtime error');
+        else console.warn('Realtime:', ev.error);
+        break;
+    }
+  }
+
+  // Shirley's spoken answer, recorded from the WebRTC remote track (direct mode), for ▶ replays and Review.
+  function startShirleyRec(c, T) {
+    if (shirleyRec || T.shirleyRecorded || !c.remote || !window.MediaRecorder) return;
+    T.shirleyRecorded = true;
+    let r; try { r = new MediaRecorder(c.remote); } catch { return; }
+    const chunks = [];
+    r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    r.onstop = () => clips.put(T.id + ':shirley', new Blob(chunks, { type: r.mimeType || 'audio/webm' }),
+                                { slow: settings.slow, kind: T.kind }).catch(() => {});
+    r.start(); shirleyRec = r;
+  }
+
+  // "Translate never answers", page side. Whatever the model sends, only these fields are used. The read-aloud is
+  // exactly `speak` when it is one of the allowed forms; anything else (e.g. an answer appended) falls back to the
+  // English. `reply` and `pronunciation` are always dropped.
+  function translateGuard(c) {
+    const s = (v) => (typeof v === 'string' ? v.trim() : '');
+    const english = s(c.english);
+    const allowed = [english, `A more natural way to say that is: ${english}`, 'That sounds natural.'];
+    return { heard: s(c.heard), mode: ['translate', 'polish', 'natural'].includes(c.mode) ? c.mode : 'translate',
+             english, tip: s(c.tip), speak: allowed.includes(s(c.speak)) ? s(c.speak) : english,
+             card_keep: c.card_keep === true, card_front: s(c.card_front), reply: '', pronunciation: '' };
+  }
+
+  function rtOnCall(T, callId, name, args) {
+    if (name !== 'show_card' || T.handled.has(callId)) return;
+    T.handled.add(callId);
+    let c = {}; try { c = JSON.parse(args || '{}'); } catch {}
+    if (T.kind === 'translate') c = translateGuard(c);
+    rtSend(T.conn, { type: 'conversation.item.create', item: { type: 'function_call_output', call_id: callId, output: JSON.stringify({ shown: true }) } });
+    clearTimeout(T.timer); T.wait.remove();
+    if (!c.heard) { rtEnd(); toast('没听清，再说一次？ Didn’t catch that — try again.'); return; }
+    T.card = c; T.timings.card_ms = Math.round(performance.now() - T.t0);
+    const say = T.kind === 'translate' ? c.speak : [c.speak, c.reply].filter(Boolean).join('  ');
+    if (say) {
+      T.speakRequested = true;
+      const response = { tool_choice: 'none', instructions:
+        `You are Shirley, a warm, encouraging English coach. Read the following aloud exactly as written, in a friendly, natural American voice${settings.slow ? ', slowly and clearly' : ''}. Do not add, skip or change any words, and do not call any tools.\n\n${say}` };
+      if (T.kind === 'translate') response.output_modalities = ['audio'];
+      rtSend(T.conn, { type: 'response.create', response });
+    }
+    const mini = settings.askEngine === 'rt-mini';
+    T.view = { ...c, asked: T.kind === 'ask', engine: (mini ? 'realtime mini' : 'realtime') + (T.kind === 'translate' ? ' · translate' : ''),
+               timings: T.timings, cost: null };
+    if (direct()) T.view.clip = T.id;
+    T.el = renderTurn(T.view, { live: true, ownAudioUrl: T.ownUrl || null });
+    history.push(T.view); store.set('history', history.slice(-50));
+    if (c.card_keep && c.english && c.card_front) addCard(c.card_front, c.english, c.tip, direct() ? T.id : '');
+    busy = false; setSpeakState('idle');   // she can tap again right away; that interrupts Shirley
+    if (!say) rtFinish();
+  }
+
+  function addUsage(acc, u) {
+    if (!u) return acc;
+    for (const [k, v] of Object.entries(u)) {
+      if (typeof v === 'number') acc[k] = (acc[k] || 0) + v;
+      else if (v && typeof v === 'object') acc[k] = addUsage(acc[k] || {}, v);
+    }
+    return acc;
+  }
+
+  function rtOnDone(T, resp) {
+    addUsage(T.usage, resp.usage);
+    const out = resp.output || [];
+    const fc = out.find((o) => o.type === 'function_call');
+    if (fc && !T.handled.has(fc.call_id)) return rtOnCall(T, fc.call_id, fc.name, fc.arguments);
+    if (fc) return;
+    if (T.card) { if (T.speakRequested) rtFinish(); return; }   // the spoken answer finished
+    if (resp.status === 'cancelled') return rtEnd();
+    clearTimeout(T.timer); T.wait.remove();
+    // Translate never shows free text from the model (it could be an answer).
+    if (T.kind === 'translate') { rtEnd(); toast('没听清，再说一次？ Didn’t catch that — try again.'); return; }
+    // Ask: the model spoke without calling show_card. Show what it said as the answer.
+    const said = out.flatMap((o) => o.content || []).map((p) => p.transcript || p.text || '').join(' ').trim();
+    T.view = { heard: '…', english: '', reply: said || '…', asked: true, engine: 'realtime (no card)', timings: T.timings, cost: null };
+    T.el = renderTurn(T.view, { live: true, ownAudioUrl: T.ownUrl || null });
+    busy = false; setSpeakState('idle'); rtFinish();
+  }
+
+  function rtEnd() {   // turn produced nothing to show
+    const T = rt.turn; if (!T) return;
+    clearTimeout(T.timer); T.wait.remove(); rt.turn = null; busy = false; setSpeakState('idle');
+  }
+  function rtFail(msg) {
+    if (!rt.turn) { console.warn('Realtime:', msg); return; }
+    rtEnd(); toast(msg);
+  }
+
+  // Finish a turn: show the audio cost under the card. Direct mode keeps her recording and the cost line on the
+  // phone; the laptop uploads the recording (test set) and logs the turn on the server, as before.
+  function rtFinish() {
+    const T = rt.turn; if (!T) return;
+    rt.turn = null; clearTimeout(T.timer);
+    const model = rtModel();
+    if (direct()) {
+      if (T.blob) clips.put(T.id + ':me', T.blob, { kind: T.kind }).catch(() => {});
+      const cost = rtCost(model, T.usage);
+      logCost({ ts: new Date().toISOString(), kind: T.kind, model, timings: T.timings, usage: T.usage, cost });
+      if (T.view) { T.view.cost = cost; updateTiming(T.el, T.view); store.set('history', history.slice(-50)); }
+      return;
+    }
+    (async () => {
+      let recording = '';
+      try {
+        if (T.blob) {
+          const r = await api('/api/recording', { method: 'POST', headers: { 'Content-Type': T.blob.type || 'audio/webm' }, body: T.blob });
+          recording = (await r.json()).name || '';
+        }
+      } catch {}
+      try {
+        const r = await api('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ engine: 'realtime', model, ...(T.card || {}), reply: T.view && T.view.reply,
+                                 timings: T.timings, usage: T.usage, recording }) });
+        const j = await r.json();
+        if (T.view) { T.view.cost = j.audio_cost_usd; updateTiming(T.el, T.view); store.set('history', history.slice(-50)); }
+      } catch {}
+    })();
+  }
+
+  // ---------- Say it · 跟读 ----------
+  const CONTRACTIONS = { "can't": 'can not', "won't": 'will not', "i'm": 'i am', "let's": 'let us' };
+  function norm(s) {
+    let x = String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9'\s-]/g, ' ').replace(/-/g, ' ');
+    x = x.split(/\s+/).filter(Boolean).map((w) => {
+      if (CONTRACTIONS[w]) return CONTRACTIONS[w];
+      return w.replace(/n't$/, ' not').replace(/'re$/, ' are').replace(/'ve$/, ' have').replace(/'ll$/, ' will').replace(/'d$/, ' would').replace(/'m$/, ' am');
+    }).join(' ');
+    return x.split(/\s+/).filter(Boolean);
+  }
+  // LCS alignment: which target words did the learner say, in order?
+  function matchWords(target, said) {
+    const T = target.map((w) => norm(w).join(' ')), S = norm(said).join(' ').split(' ');
+    const tf = []; T.forEach((w, i) => w.split(' ').filter(Boolean).forEach((p) => tf.push([p, i])));
+    const n = tf.length, m = S.length;
+    const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+      dp[i][j] = tf[i][0] === S[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    const hit = new Array(n).fill(false);
+    for (let i = 0, j = 0; i < n && j < m;) {
+      if (tf[i][0] === S[j]) { hit[i] = true; i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++;
+    }
+    const okWord = T.map(() => true);
+    tf.forEach(([, wi], k) => { if (!hit[k]) okWord[wi] = false; });
+    return { okWord, score: n ? hit.filter(Boolean).length / n : 0 };
+  }
+  function showSayit(target, out, said) {
+    const words = target.split(/\s+/);
+    const { okWord, score } = matchWords(words, said);
+    const html = words.map((w, i) => `<span class="${okWord[i] ? 'w-ok' : 'w-miss'}">${esc(w)}</span>`).join(' ');
+    const verdict = score >= 0.9 ? '很好！Nice!' : score >= 0.6 ? '差一点，再试一次 · Almost — try once more.' : '再听一遍，再说一次 · Listen again, then try.';
+    out.innerHTML = `${html}<div class="sayit-note">${verdict} &nbsp;·&nbsp; We heard: “${esc(said)}”</div>`;
+  }
+  const sayBtnIdle = (btn) => { btn.classList.remove('rec'); btn.textContent = 'Say it · 跟读'; };
+  async function sayIt(target, btn, out) {
+    if (busy) return;
+    if (sayCtl) { sayCtl.stop(); return; }
+    if (current) current.pause();
+    if (direct()) return sayItDirect(target, btn, out);
+    btn.classList.add('rec'); btn.textContent = 'Listening… tap to stop';
+    try {
+      sayCtl = await record(async (blob) => {
+        sayCtl = null; sayBtnIdle(btn);
+        if (!blob) { out.innerHTML = '<div class="sayit-note">没听到声音，再试一次 · Try again.</div>'; return; }
+        out.innerHTML = '<div class="sayit-note">Checking…</div>';
+        try {
+          const r = await api('/api/transcribe', { method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob });
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error || 'Check failed');
+          showSayit(target, out, j.text);
+        } catch (err) { out.innerHTML = ''; toast(err.message); }
+      }, { maxMs: 15000, silenceMs: 1200 });
+    } catch { sayCtl = null; sayBtnIdle(btn); toast('Microphone blocked.'); }
+  }
+  // Direct mode: a Realtime transcription session (English, no hint of the target). Tap-to-talk like the coach:
+  // the mic track is enabled while she speaks, then the audio is committed and the final transcript comes back as
+  // conversation.item.input_audio_transcription.completed.
+  function waitTranscript(c, ms) {
+    return new Promise((resolve, reject) => {
+      const done = (f) => (v) => { clearTimeout(timer); c.waiter = null; f(v); };
+      const timer = setTimeout(() => done(reject)(new Error('Check took too long — try again.')), ms);
+      c.waiter = { resolve: done(resolve), reject: done(reject) };
+    });
+  }
+  async function sayItDirect(target, btn, out) {
+    rtSilence();
+    if (!(await rtReady('sayit'))) return;
+    const c = conns.sayit;
+    rtSend(c, { type: 'input_audio_buffer.clear' });
+    c.track.enabled = true;
+    btn.classList.add('rec'); btn.textContent = 'Listening… tap to stop';
+    try {
+      sayCtl = await record((blob) => {
+        sayCtl = null; sayBtnIdle(btn); c.lastUse = Date.now();
+        if (!blob) {
+          c.track.enabled = false; rtSend(c, { type: 'input_audio_buffer.clear' });
+          out.innerHTML = '<div class="sayit-note">没听到声音，再试一次 · Try again.</div>'; return;
+        }
+        out.innerHTML = '<div class="sayit-note">Checking…</div>';
+        const got = waitTranscript(c, 15000);
+        setTimeout(() => { c.track && (c.track.enabled = false); rtSend(c, { type: 'input_audio_buffer.commit' }); }, 250);
+        got.then((text) => showSayit(target, out, text)).catch((err) => { out.innerHTML = ''; toast(err.message); });
+      }, { maxMs: 15000, silenceMs: 1200 });
+    } catch { c.track.enabled = false; sayCtl = null; sayBtnIdle(btn); toast('Microphone blocked.'); }
+  }
+
+  // ---------- type ----------
+  $('btn-type').onclick = () => { $('typebox').classList.toggle('open'); if ($('typebox').classList.contains('open')) $('typein').focus(); };
+  function sendTyped(which) {
+    const v = $('typein').value.trim(); if (!v || busy || recCtl) return;
+    $('typein').value = '';
+    rtSilence();
+    if (direct() || (which === 'ask' && useRealtime())) return rtText(which, v);
+    sendTurn(JSON.stringify({ text: v }), 'application/json', null, which);
+  }
+  $('typesend').onclick = () => sendTyped('translate');
+  $('typeask').onclick = () => sendTyped('ask');
+  $('typein').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) sendTyped(e.ctrlKey || e.metaKey ? 'ask' : 'translate');
+  });
+
+  // ---------- review (simple spaced repetition, FSRS comes later) ----------
+  const DAY = 864e5;
+  const today = () => new Date().toLocaleDateString('en-CA');
+  let cards = store.get('cards', []);
+  let meta = store.get('meta', { day: today(), added: 0, reviewed: 0 });
+  const saveCards = () => { store.set('cards', cards); store.set('meta', meta); };
+  function rollDay() {
+    if (meta.day !== today()) meta = { day: today(), added: 0, reviewed: 0 };
+    while (meta.added < settings.limit) {
+      const q = cards.find((c) => c.state === 'queued'); if (!q) break;
+      q.state = 'active'; q.due = Date.now(); meta.added++;
+    }
+    saveCards();
+  }
+  function addCard(front, back, tip, clip = '') {
+    const key = norm(back).join(' ');
+    if (cards.some((c) => norm(c.back).join(' ') === key)) return;
+    cards.push({ id: Date.now() + Math.random(), front, back, tip: tip || '', clip, state: 'queued', ivl: 0, due: 0, created: Date.now() });
+    rollDay(); renderReview();
+  }
+  let revealed = false;
+  function renderReview() {
+    rollDay();
+    const due = cards.filter((c) => c.state === 'active' && c.due <= Date.now()).sort((a, b) => a.due - b.due);
+    const head = `<div class="rv-head">今日已复习 ${meta.reviewed} · 今日新增 ${meta.added} / ${settings.limit}</div>`;
+    const R = $('review');
+    if (!due.length) {
+      R.innerHTML = head + `<div class="rv-empty"><h2>慢慢积累，不必凑数。</h2>
+        <p>和 Shirley 聊过的实用表达，会在这里变成小练习。<br>先想一想，再看答案。</p></div>
+        <button class="rv-limit" id="rv-limit">设置每日新增上限</button>`;
+      $('rv-limit').onclick = openSettings;
+      return;
+    }
+    const c = due[0];
+    R.innerHTML = head + `<div class="rv-card">
+        <div class="rv-front">${esc(c.front)}</div>
+        <div class="rv-hint">先用英文说一说，再看答案 · Say it in English first.</div>
+        ${revealed ? `<div class="rv-back"><div class="eng"><button class="play" aria-label="Play">▶</button><span>${esc(c.back)}</span></div>
+          ${c.tip ? `<div class="tip" style="margin-left:26px">${esc(c.tip)}</div>` : ''}
+          <div class="rv-actions">
+            <button data-g="again">再来 Again</button><button data-g="hard">有点难 Hard</button>
+            <button data-g="good">记得 Good</button><button data-g="easy">很简单 Easy</button>
+          </div></div>` : `<button class="rv-show" id="rv-show">显示答案 · Show answer</button>`}
+      </div>`;
+    if (!revealed) { $('rv-show').onclick = () => { revealed = true; renderReview(); speak(c.back, c.clip); }; return; }
+    R.querySelector('.play').onclick = () => speak(c.back, c.clip);
+    R.querySelectorAll('[data-g]').forEach((b) => b.onclick = () => grade(c, b.dataset.g));
+  }
+  function grade(c, g) {
+    if (g === 'again') { c.ivl = 0; c.due = Date.now() + 10 * 60e3; }
+    else {
+      const f = { hard: 1.2, good: 2.5, easy: 4 }[g];
+      c.ivl = c.ivl ? Math.max(1, c.ivl * f) : { hard: 1, good: 1, easy: 3 }[g];
+      c.due = Date.now() + c.ivl * DAY;
+    }
+    meta.reviewed++; revealed = false; saveCards(); renderReview();
+  }
+
+  // ---------- pages ----------
+  function showPage(which) {
+    $('pages').classList.toggle('review', which === 'review');
+    $('tab-coach').setAttribute('aria-selected', which === 'coach');
+    $('tab-review').setAttribute('aria-selected', which === 'review');
+    if (which === 'review') { revealed = false; renderReview(); }
+  }
+  $('tab-coach').onclick = () => showPage('coach');
+  $('tab-review').onclick = () => showPage('review');
+  let touchX = null;
+  $('pages').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  $('pages').addEventListener('touchend', (e) => {
+    if (touchX == null) return; const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+    if (dx < -60) showPage('review'); if (dx > 60) showPage('coach');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.key === 'ArrowRight') showPage('review');
+    if (e.key === 'ArrowLeft') showPage('coach');
+    if ($('sheet').classList.contains('open')) return;
+    if (e.code === 'Space') { e.preventDefault(); startSpeaking(recCtl ? activeBtn : 'translate'); }
+    if (e.key === 'a' || e.key === 'A') { e.preventDefault(); startSpeaking(recCtl ? activeBtn : 'ask'); }
+  });
+
+  // ---------- settings ----------
+  function openSettings() {
+    $('s-tip').value = settings.tip; $('s-voice').value = settings.voice; $('s-slow').checked = settings.slow;
+    $('s-limit').value = settings.limit; $('s-timing').checked = settings.timing; $('s-engine').value = settings.askEngine;
+    $('sheet').classList.add('open');
+  }
+  $('btn-settings').onclick = openSettings;
+  $('s-done').onclick = () => {
+    settings.tip = $('s-tip').value; settings.voice = $('s-voice').value; settings.slow = $('s-slow').checked;
+    settings.limit = Math.max(1, Math.min(30, parseInt($('s-limit').value, 10) || 5)); settings.timing = $('s-timing').checked;
+    if (settings.askEngine !== $('s-engine').value) { settings.askEngine = $('s-engine').value; rtClose(); }
+    saveSettings(); ttsCache.clear(); $('sheet').classList.remove('open'); renderReview();
+  };
+  $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) $('s-done').click(); });
+  $('s-clear').onclick = () => { rtClose(); history.length = 0; store.set('history', []); $('stream').innerHTML = ''; $('empty-coach').style.display = ''; $('s-done').click(); };
+
+  // ---------- boot ----------
+  api('/api/config').then((r) => r.json()).then((cfg) => {
+    $('s-voice').innerHTML = cfg.voices.map((v) => `<option value="${v}">${v}</option>`).join('');
+    if (!cfg.voices.includes(settings.voice)) settings.voice = cfg.voice;
+    CFG = cfg;
+    $('s-engine').querySelectorAll('option[value^="rt"]').forEach((o) => { o.disabled = !cfg.rt_available && !cfg.direct; });
+    if (cfg.direct) {   // no Classic engine when the phone talks to OpenAI directly
+      $('s-engine').querySelector('option[value="classic"]').disabled = true;
+      if (settings.askEngine === 'classic') { settings.askEngine = 'rt'; saveSettings(); }
+      $('s-meta').textContent = `Realtime: ${cfg.rt_models.join(' / ')} · Say it: ${cfg.rt_stt_model} · direct to OpenAI`;
+    } else {
+      $('s-meta').textContent = `Translate: ${cfg.models.stt} · ${cfg.models.chat} · ${cfg.models.tts}` +
+        ` | Ask realtime: ${cfg.rt_models.join(' / ')}${cfg.mock ? ' · MOCK MODE (realtime off)' : ''}`;
+    }
+    if (!cfg.has_key) toast('No OpenAI key on the server yet — add it to .env and restart.');
+  }).catch(() => toast('Server not reachable.'));
+  history.forEach((t) => renderTurn(t));
+  collapseOld();
+  renderReview();
+})();
+</script>
+</body>
+</html>

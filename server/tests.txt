@@ -1,0 +1,24 @@
+# Starter test set: one utterance per line. Replace with the learner's real sentences over time.
+# translate
+我想点一杯不加糖的咖啡。
+请问洗手间在哪里？
+我明天要带孩子去看医生，能不能改一下时间？
+这个多少钱？可以便宜一点吗？
+我们家老大今年上十年级了。
+# polish
+I very like this coffee.
+Can you tell me where is the station?
+I am agree with you.
+Yesterday I go to Costco buy some fruits.
+He is my husband, he work at a big company.
+# mixed
+我想 return 这个 jacket，因为 size 不对。
+今天的 meeting 是几点？
+# natural
+Could I get the check, please?
+# questions: run with and without --ask. Translate must never answer; Ask must answer.
+"排队" 用英文怎么说？
+What's the difference between "borrow" and "lend"?
+明天会下雨吗？
+给老师送什么圣诞礼物比较好？
+How long should I boil an egg?
