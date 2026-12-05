@@ -4,10 +4,11 @@ Read this first. One line per page: what it covers and when to open it. Add new 
 
 | Page | What it covers | Open it when |
 | --- | --- | --- |
-| [plan.md](plan.md) | Goal, phases with gates, current status, next steps, model-migration deadline | Deciding what to work on next |
+| [plan.md](plan.md) | Goal (two profiles since 2026-11-29), requirements evaluated, phases with gates, next steps, open questions | Deciding what to work on next |
 | [design.md](design.md) | Product and UX: the two buttons, the card, Say it, Review, Settings, the coach's behavior | Changing anything the learner sees or hears |
 | [implementation.md](implementation.md) | POC architecture, endpoints, prompts, the Realtime event flow, logging, testing, models and shutdown dates | Changing code |
 | [device.md](device.md) | Pixel 8a choice and purchase, arrival checks, USB testing, kiosk-mode setup for Phase 2, alternatives | Working with the phone |
+| [android.md](android.md) | The native kiosk shell (`android/`): WebView, bridge, build, device-owner setup, kiosk exit, removal, return checklist | Working on the Android app, provisioning, or returning the phone |
 | [hosting.md](hosting.md) | The Heroku backend (`<your-app>`): config vars, device token, deploy, what's kept on the server | Deploying, or changing anything that runs hosted |
 | [decisions.md](decisions.md) | Dated decision log: what was chosen, why, what was rejected | Before revisiting a choice; after making one |
 

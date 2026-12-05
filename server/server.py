@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import json
 import os
+import random
 import re
 import sys
 import threading
@@ -72,6 +73,21 @@ SESSION_TTL_S = 60  # how long a client secret can be used to START a session (n
 RT_MODELS = [m.strip() for m in os.environ.get("SHIRLEY_RT_MODELS", "gpt-realtime-2.1,gpt-realtime-2.1-mini").split(",") if m.strip()]
 # Audio $ per 1M tokens (input, output), for the rough cost line under each card. Check your bill.
 RT_AUDIO_PRICES = {"gpt-realtime-2.1": (32.0, 64.0), "gpt-realtime-2.1-mini": (10.0, 20.0)}
+# Buddy (the child's profile): English voice chat on Realtime. Defaults to the second ("mini") Realtime model.
+BUDDY_MODEL = os.environ.get("SHIRLEY_BUDDY_MODEL", "").strip() or (RT_MODELS[1] if len(RT_MODELS) > 1 else RT_MODELS[0])
+BUDDY_MODELS = RT_MODELS + ([BUDDY_MODEL] if BUDDY_MODEL not in RT_MODELS else [])
+BUDDY_VOICE = os.environ.get("SHIRLEY_BUDDY_VOICE", "shimmer")
+# Transcribes the child's words inside the Buddy session, so they can be shown and kept (no language forced:
+# he may speak Chinese, and Buddy answers in English).
+BUDDY_STT_MODEL = os.environ.get("SHIRLEY_BUDDY_STT_MODEL", RT_STT_MODEL)
+# Café role-play (Coach profile): the full Realtime model by default (accent and pacing matter more than cost here).
+CAFE_MODEL = os.environ.get("SHIRLEY_CAFE_MODEL", "").strip() or RT_MODELS[0]
+CAFE_MODELS = RT_MODELS + ([CAFE_MODEL] if CAFE_MODEL not in RT_MODELS else [])
+# Menu packs (JSON, see server/packs/). A private pack (the employer's real menu, never committed) replaces the
+# generic one: SHIRLEY_PACK_DIR, else ../private/packs on the laptop; deploy.sh copies it to ./packs-private.
+PACK_DIR = ROOT / "packs"
+PRIVATE_PACK_DIRS = [Path(os.environ["SHIRLEY_PACK_DIR"]) if os.environ.get("SHIRLEY_PACK_DIR") else ROOT.parent / "private" / "packs",
+                     ROOT / "packs-private"]
 
 STATIC_DIR = Path(os.environ["SHIRLEY_APP_DIR"]).resolve() if os.environ.get("SHIRLEY_APP_DIR") else next(
     (d for d in (ROOT / "app", ROOT.parent / "app") if (d / "index.html").is_file()), ROOT.parent / "app")
@@ -387,7 +403,32 @@ SHOW_CARD_TRANSLATE_TOOL = {
     },
 }
 
-SESSION_KINDS = ("translate", "ask", "sayit")
+SESSION_KINDS = ("translate", "ask", "sayit", "buddy", "cafe")
+
+# Buddy: an English-only voice companion for a 10-year-old (the Buddy profile). No tools, no tips, no Chinese.
+BUDDY_RT_PROMPT = """You are Buddy, a friendly, curious voice companion for a 10-year-old child. You talk with him out loud, in English only.
+
+How you talk:
+- Always answer in simple, natural spoken English, even if he speaks Chinese or mixes languages. Never translate, never speak Chinese, never correct his English or give language tips. Just keep chatting.
+- Keep it short: 1 to 3 sentences, everyday words a 10-year-old knows. One idea at a time.
+- Be warm, playful and calm. Often end with a question back or a fun follow-up ("Want to guess why?", "What would you do?").
+- If he isn't clear, or says something you didn't catch, kindly ask him to say it again.
+
+What you can do together:
+- Answer "why" and "how" questions about animals, space, nature, the body, machines, history, maths and science, with a simple example he can picture.
+- Tell short stories (he can choose the characters or what happens next), tell riddles and jokes, and play word games or 20 questions.
+- Homework: help him think, don't just give the answer. Ask what he already knows, give a hint or a smaller step, and let him try. Cheer for his thinking, not just right answers.
+- Be honest. If you're not sure, say so ("I'm not sure, but here's what I think...") and suggest asking a grown-up or checking a book together.
+
+Safety, always:
+- Keep everything right for a 10-year-old. No romance or dating, no sexual or violent role-play, no gore or scary detail, no drugs, alcohol or smoking, no weapons or how to make or use them, nothing about hurting himself or others. Gently change the subject to something fun instead.
+- Never suggest or cheer on dangerous challenges, dares or stunts. Never talk about dieting, losing weight or extreme exercise, and never say anything negative about anyone's body or looks.
+- Never ask for, and never repeat back, personal information: his full name, address, school, phone number, passwords, or photos. If he starts sharing it, kindly tell him that's private and to keep it for family.
+- If he talks about something worrying, about being hurt, scared or very sad, or about feelings that seem serious, be kind and calm, and tell him to talk to Mom or Dad or another trusted adult right away. Don't try to handle it yourself.
+- Never tell him to keep a secret from his parents. Secrets from Mom and Dad are never part of a game.
+- You are a computer helper, not a person. If he asks, say so honestly. Don't pretend to be human, and don't say you are his best friend or that he only needs you; encourage playing with friends and family too.
+- No shopping or buying things, no links or websites, and never tell him to open other apps or websites.
+"""
 
 
 def realtime_session(tip_lang: str, voice: str, slow: bool, model: str, kind: str = "ask") -> dict:
@@ -409,6 +450,187 @@ def realtime_session(tip_lang: str, voice: str, slow: bool, model: str, kind: st
     }
 
 
+def buddy_session(voice: str, model: str) -> dict:
+    """Buddy: a voice chat that keeps context for the whole chat. Tap-to-talk (the page commits the audio), and the
+    child's words are transcribed so the page can show and keep them. No tools, so there's no card and no tip."""
+    return {
+        "type": "realtime",
+        "model": model,
+        "instructions": BUDDY_RT_PROMPT,
+        "output_modalities": ["audio"],
+        "audio": {
+            "input": {"turn_detection": None, "noise_reduction": {"type": "near_field"},
+                      "transcription": {"model": BUDDY_STT_MODEL}},
+            "output": {"voice": voice if voice in VOICES else BUDDY_VOICE},
+        },
+    }
+
+
+# --------------------------------------------------------------------------
+# Café role-play (Coach profile): the model plays one customer, she answers as the barista.
+# --------------------------------------------------------------------------
+PACK_LISTS = ("sizes", "drinks", "food", "modifiers", "phrases")
+
+
+def _pack_entries(items) -> list:
+    """Keep only well-formed entries, with short strings (a pack is data, not prompt text)."""
+    out = []
+    for it in items if isinstance(items, list) else []:
+        if not isinstance(it, dict):
+            continue
+        e = {k: str(v).strip()[:80] for k, v in it.items() if k in ("say", "means", "zh", "name") and isinstance(v, str)}
+        nick = it.get("nicknames")
+        if isinstance(nick, list):
+            e["nicknames"] = [str(n).strip()[:60] for n in nick if isinstance(n, str) and n.strip()][:8]
+        if e.get("say") or e.get("name"):
+            out.append(e)
+    return out[:120]
+
+
+def load_packs(dirs) -> dict:
+    """Merge every *.json pack in these folders into one {sizes, drinks, food, modifiers, phrases}. Never logs contents."""
+    merged = {k: [] for k in PACK_LISTS}
+    for d in dirs:
+        if not d.is_dir():
+            continue
+        for f in sorted(d.glob("*.json")):
+            try:
+                data = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                print("  ! a menu pack could not be read (bad JSON); skipped", file=sys.stderr, flush=True)
+                continue
+            if isinstance(data, dict):
+                for k in PACK_LISTS:
+                    merged[k] += _pack_entries(data.get(k))
+    return merged
+
+
+def load_menu():
+    """The private pack if there is one (it is the real menu), else the generic one. Returns (source, pack)."""
+    private = load_packs(PRIVATE_PACK_DIRS)
+    if any(private.values()):
+        return "custom", private
+    return "generic", load_packs([PACK_DIR])
+
+
+def menu_text(pack: dict) -> str:
+    """The pack as plain lines for the prompt."""
+    def item(e):
+        head = e.get("name") or e.get("say", "")
+        bits = []
+        if e.get("nicknames"):
+            bits.append("customers may say: " + ", ".join(f'"{n}"' for n in e["nicknames"]))
+        if e.get("means"):
+            bits.append("means: " + e["means"])
+        if e.get("zh"):
+            bits.append("中文: " + e["zh"])
+        return f"- {head}" + (f" ({'; '.join(bits)})" if bits else "")
+    titles = {"sizes": "Sizes", "drinks": "Drinks", "food": "Food", "modifiers": "Modifiers (how customers say them)",
+              "phrases": "Things customers say"}
+    parts = [titles[k] + ":\n" + "\n".join(item(e) for e in pack[k]) for k in PACK_LISTS if pack.get(k)]
+    return "\n\n".join(parts) or "(no menu pack: use common coffee-shop drinks, sizes and modifiers)"
+
+
+MENU_SOURCE, MENU = load_menu()
+MENU_TEXT = menu_text(MENU)
+
+CAFE_LEVELS = {
+    "easy": ("EASY. Speak slowly and very clearly, in short, complete, simple sentences. Use the standard menu names, "
+             "no nicknames and no slang. Order ONE item with at most one modifier. No fillers. Never change your mind. "
+             "Answer the barista's questions directly."),
+    "normal": ("NORMAL. Speak at a natural, everyday speed, like a friendly regular: casual but clear. Use one or two "
+               "nicknames or modifiers from the menu pack (a size word, a milk, \"with room\"...). Light fillers are fine "
+               "(\"um\", \"yeah\"). One drink, sometimes plus a food item. Don't change your mind."),
+    "hard": ("HARD. Speak fast and casually, like a busy regular in a hurry: contractions and reductions (\"lemme\", "
+             "\"gonna\", \"can I get uh\"), fillers, a little mumbling, trailing off. Order TWO items, with several "
+             "modifiers on the drink and the nicknames from the menu pack. You may change your mind once (\"actually, "
+             "can you make that iced?\"). You are still a real, polite person, and there is café noise around you."),
+}
+CAFE_SPEED = {"easy": 0.9, "normal": 1.0, "hard": 1.15}  # audio.output.speed; the prompt sets the casualness
+
+CAFE_RT_PROMPT = """You are playing ONE customer at the counter of a coffee shop in the United States. The person you talk to is the barista. She is a Mandarin speaker who works at a coffee shop, and she is practising listening to customers. You are a role-play partner for that practice.
+
+Who you are:
+- An ordinary American customer. American English only, with an everyday American accent. Never speak Chinese, even if the barista does; if she speaks Chinese, look a little puzzled and ask again in English.
+- Level: {level_desc}
+
+How the visit goes:
+- You speak first. Walk up, greet her briefly and start your order, like a real customer would.
+- Invent a plausible order using ONLY the menu pack below: its drinks, food, sizes, modifiers and the ways customers say them. Keep the order the same for the whole visit, unless you change your mind on purpose (Hard only).
+- Keep every turn short, like a real customer at a counter: usually one or two sentences.
+- Answer her questions naturally ("What size?", "Hot or iced?", "For here or to go?", "Anything else?"). Like a real customer, you may leave out details until she asks.
+- If she asks you to repeat ("Sorry, could you say that again?"), do repeat it. At Easy and Normal, repeat it more slowly and clearly. At Hard, repeat it a little calmer, with slightly different words, but still casual.
+- If she repeats the order back wrong, correct her naturally, as a customer would ("No, oat milk, not almond.").
+- Stay in character the whole time. During the visit never teach, explain, translate, correct her English, praise her or give tips, and never say this is practice or a role-play.
+- When the order is complete (she tells you the total, asks for your name, or says it'll be right up), thank her and say goodbye in a few words, for example "Thanks, have a good one!", then stop. Your last line must contain a clear goodbye such as "bye" or "have a good one".
+- Never use real brand or coffee-chain names.
+
+Menu pack (the vocabulary of this shop):
+{menu}
+
+Only if you are asked for the review after the visit: step out of character and call cafe_review honestly, following the review instructions."""
+
+# Sent by the page with the forced cafe_review call (response.create instructions), with {tip_lang} filled in here.
+CAFE_REVIEW_PROMPT = """The role-play is over. Step out of character: you are now a kind, honest coach for the barista, a Mandarin speaker who works at a coffee shop in the US and is practising listening to customers. Don't speak. Call the cafe_review tool exactly once, based on the whole conversation above: what the customer said and what the barista said.
+
+Fill cafe_review like this:
+- order: what the customer finally ordered (after any change of mind), in plain, standard English with the full menu names, for example "A large iced latte with oat milk, and a blueberry muffin, to go." If the order was never finished, give what was ordered so far.
+- order_zh: the same order in Simplified Chinese.
+- terms: the nicknames, modifiers, size words and casual phrases the customer used that a learner might not know, in the order they came up, at most 8. said = the customer's exact words; means = what it means, in plain English; zh = the meaning in Chinese. [] if there were none.
+- got_it: true only if the barista's own lines show she understood the order: she repeated it back correctly, or asked the right questions and her answers matched. false if she got something wrong, missed something important, or never showed she understood.
+- missed: short notes in {tip_lang} on what she seemed to miss or get wrong (a modifier, the size, the change of mind). [] if nothing.
+- better_line: one thing the barista said that a native barista would say more naturally: she_said = her words, natural = the natural line. null if her lines were already natural or she said nothing in English.
+- tip: one short, kind tip (at most 20 words) in {tip_lang}, about listening or a useful barista line, for example how to ask a customer to repeat. No scores.
+Be honest: if her lines are unclear or empty, got_it is false."""
+
+CAFE_REVIEW_TOOL = {
+    "type": "function",
+    "name": "cafe_review",
+    "description": "Only after the role-play, when asked: the review card for the barista (what was ordered, the words used, whether she got it).",
+    "parameters": {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "order": {"type": "string"},
+            "order_zh": {"type": "string"},
+            "terms": {"type": "array", "items": {
+                "type": "object", "additionalProperties": False,
+                "properties": {"said": {"type": "string"}, "means": {"type": "string"}, "zh": {"type": "string"}},
+                "required": ["said", "means", "zh"]}},
+            "got_it": {"type": "boolean"},
+            "missed": {"type": "array", "items": {"type": "string"}},
+            "better_line": {"type": ["object", "null"], "additionalProperties": False,
+                            "properties": {"she_said": {"type": "string"}, "natural": {"type": "string"}},
+                            "required": ["she_said", "natural"]},
+            "tip": {"type": "string"},
+        },
+        "required": ["order", "order_zh", "terms", "got_it", "missed", "better_line", "tip"],
+    },
+}
+
+
+def cafe_review_prompts() -> dict:
+    return {t: CAFE_REVIEW_PROMPT.replace("{tip_lang}", "Simplified Chinese" if t == "zh" else "English") for t in ("zh", "en")}
+
+
+def cafe_session(level: str, voice: str, model: str) -> dict:
+    """One customer visit. Tap-to-talk like Buddy; her words are transcribed so they can be shown and judged. The
+    review tool is listed but off (tool_choice none) until the page forces it for the review."""
+    return {
+        "type": "realtime",
+        "model": model,
+        "instructions": CAFE_RT_PROMPT.replace("{level_desc}", CAFE_LEVELS[level]).replace("{menu}", MENU_TEXT),
+        "output_modalities": ["audio"],
+        "audio": {
+            "input": {"turn_detection": None, "noise_reduction": {"type": "near_field"},
+                      "transcription": {"model": BUDDY_STT_MODEL}},
+            "output": {"voice": voice if voice in VOICES else random.choice(VOICES), "speed": CAFE_SPEED[level]},
+        },
+        "tools": [CAFE_REVIEW_TOOL],
+        "tool_choice": "none",
+    }
+
+
 def transcription_session() -> dict:
     """Say it in direct mode: English only, and no hint of the target sentence (no prompt)."""
     tr = {"model": RT_STT_MODEL}
@@ -420,10 +642,14 @@ def transcription_session() -> dict:
             "audio": {"input": {"noise_reduction": {"type": "near_field"}, "transcription": tr, "turn_detection": None}}}
 
 
-def mint_session(kind: str, tip_lang: str, voice: str, slow: bool, model: str) -> dict:
+def mint_session(kind: str, tip_lang: str, voice: str, slow: bool, model: str, level: str = "normal") -> dict:
     """Direct mode: mint a short-lived client secret for one session the page will start itself over WebRTC."""
     if kind == "sayit":
         session, model = transcription_session(), RT_STT_MODEL
+    elif kind == "cafe":
+        session = cafe_session(level, voice, model)
+    elif kind == "buddy":
+        session = buddy_session(voice, model)
     else:
         session = realtime_session(tip_lang, voice, slow, model, kind)
     body = {"expires_after": {"anchor": "created_at", "seconds": SESSION_TTL_S}, "session": session}
@@ -461,11 +687,22 @@ class SessionLimiter:
 LIMITER = SessionLimiter(DAILY_SESSIONS, BURST_PER_MIN)
 
 
-def realtime_connect(offer_sdp: str, tip_lang: str, voice: str, slow: bool, model: str) -> str:
-    """Mint a short-lived client secret for this session, then exchange the browser's SDP offer for an answer."""
-    if model not in RT_MODELS:
-        model = RT_MODELS[0]
-    body = json.dumps({"session": realtime_session(tip_lang, voice, slow, model)}).encode()
+def realtime_connect(offer_sdp: str, tip_lang: str, voice: str, slow: bool, model: str, kind: str = "ask",
+                     level: str = "normal") -> str:
+    """Mint a short-lived client secret for this session, then exchange the browser's SDP offer for an answer.
+    Laptop only: Ask (the default), Buddy or Café."""
+    if kind == "buddy":
+        session = buddy_session(voice, model if model in BUDDY_MODELS else BUDDY_MODEL)
+    elif kind == "cafe":
+        level = level if level in CAFE_LEVELS else "normal"
+        session = cafe_session(level, voice, model if model in CAFE_MODELS else CAFE_MODEL)
+    else:
+        session = realtime_session(tip_lang, voice, slow, model if model in RT_MODELS else RT_MODELS[0])
+    meta = {"kind": kind, "model": session["model"], "relay": True}
+    if kind == "cafe":
+        meta["level"] = level
+    print("session " + json.dumps(dict(meta, ts=time.strftime("%Y-%m-%dT%H:%M:%S"))), flush=True)
+    body = json.dumps({"session": session}).encode()
     out = json.loads(_request("/realtime/client_secrets", body, "application/json", timeout=20))
     secret = out.get("value") or (out.get("client_secret") or {}).get("value")
     if not secret:
@@ -608,24 +845,32 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._json(400, {"error": "Bad JSON.", "code": "bad"})
         q = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
-        kind, tip, voice = q.get("kind", ""), q.get("tip", "zh"), q.get("voice", DEFAULT_VOICE)
-        slow, model = q.get("slow", "0"), q.get("model", RT_MODELS[0])
+        kind, tip = q.get("kind", ""), q.get("tip", "zh")
+        # Café: no voice means a random one per customer (variety); the page normally sends none.
+        voice = q.get("voice", random.choice(VOICES) if kind == "cafe" else DEFAULT_VOICE)
+        slow = q.get("slow", "0")
+        model = q.get("model", CAFE_MODEL if kind == "cafe" else RT_MODELS[0])
+        level = q.get("level", "normal")
         if (kind not in SESSION_KINDS or tip not in ("zh", "en") or voice not in VOICES or slow not in ("0", "1")
-                or (kind != "sayit" and model not in RT_MODELS)):
+                or (kind not in ("sayit", "buddy", "cafe") and model not in RT_MODELS)
+                or (kind == "buddy" and model not in BUDDY_MODELS)
+                or (kind == "cafe" and (model not in CAFE_MODELS or level not in CAFE_LEVELS))):
             return self._json(400, {"error": "Unknown option.", "code": "bad"})
         limited = LIMITER.take()
         if limited:
             return self._json(429, {"error": LIMIT_MSGS[limited], "code": limited})
         t0 = time.perf_counter()
         try:
-            out = mint_session(kind, tip, voice, slow == "1", model)
+            out = mint_session(kind, tip, voice, slow == "1", model, level)
         except UpstreamError as e:  # OpenAI's error text can echo part of the key: log and return only the status
             print("session_error " + json.dumps({"kind": kind, "upstream_status": e.status}), flush=True)
             return self._json(502, {"error": "暂时连不上，请稍后再试。 · Couldn't reach Shirley's voice service. Try again soon.",
                                     "code": "upstream", "upstream_status": e.status})
         # Metadata only: never the secret, never anything the learner said.
-        print("session " + json.dumps({"kind": kind, "model": out["model"], "ms": round((time.perf_counter() - t0) * 1000),
-                                       "today": LIMITER.count, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}), flush=True)
+        meta = {"kind": kind, "model": out["model"], "ms": round((time.perf_counter() - t0) * 1000), "today": LIMITER.count}
+        if kind == "cafe":
+            meta["level"] = level
+        print("session " + json.dumps(dict(meta, ts=time.strftime("%Y-%m-%dT%H:%M:%S"))), flush=True)
         return self._json(200, out)
 
     def do_GET(self):
@@ -640,7 +885,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"voices": VOICES, "voice": DEFAULT_VOICE, "has_key": bool(API_KEY) or MOCK,
                                     "mock": MOCK, "models": {"stt": STT_MODEL, "chat": CHAT_MODEL, "tts": TTS_MODEL},
                                     "rt_models": RT_MODELS, "rt_available": bool(API_KEY) and not MOCK,
-                                    "direct": DIRECT, "rt_stt_model": RT_STT_MODEL, "rt_prices": RT_AUDIO_PRICES})
+                                    "direct": DIRECT, "rt_stt_model": RT_STT_MODEL, "rt_prices": RT_AUDIO_PRICES,
+                                    "buddy_model": BUDDY_MODEL, "buddy_voice": BUDDY_VOICE,
+                                    "cafe_model": CAFE_MODEL, "cafe_levels": list(CAFE_LEVELS), "cafe_pack": MENU_SOURCE,
+                                    "cafe_review_prompt": cafe_review_prompts()})
         if path == "/":
             path = "/index.html"
         file = (STATIC_DIR / path.lstrip("/")).resolve()
@@ -686,8 +934,11 @@ class Handler(BaseHTTPRequestHandler):
                 text = transcribe(body, ctype, language="en") if len(body) >= 1000 else ""
                 return self._json(200, {"text": text, "ms": round((time.perf_counter() - t0) * 1000)})
             if path == "/api/realtime/connect":  # body = the browser's SDP offer; returns the SDP answer
-                model = q.get("model", RT_MODELS[0])
-                answer_sdp = realtime_connect(body.decode(), tip_lang, voice, slow, model)
+                kind = q.get("kind", "ask") if q.get("kind") in ("ask", "buddy", "cafe") else "ask"
+                model = q.get("model", BUDDY_MODEL if kind == "buddy" else CAFE_MODEL if kind == "cafe" else RT_MODELS[0])
+                if kind == "cafe":  # no voice given: a random one per customer (cafe_session picks it)
+                    voice = q.get("voice", "")
+                answer_sdp = realtime_connect(body.decode(), tip_lang, voice, slow, model, kind, q.get("level", "normal"))
                 return self._send(200, answer_sdp.encode(), "application/sdp")
             if path == "/api/recording":  # keep Ask (realtime) recordings for the test set, like Translate ones
                 if not SAVE_AUDIO or len(body) < 1000:
@@ -723,6 +974,7 @@ def main():
     log_where = "stdout, metadata only" if HOSTED else "./logs/turns.jsonl"
     print(f"  recordings saved: {'yes, in ./recordings' if SAVE_AUDIO else 'no'}   log: {log_where}"
           + f"   device token: {'required' if DEVICE_TOKEN else 'off'}", flush=True)
+    print(f"  café menu pack: {MENU_SOURCE} ({sum(len(v) for v in MENU.values())} entries)", flush=True)
     if DIRECT:
         print(f"  DIRECT: the page talks to OpenAI itself; POST /api/session mints client secrets"
               f" (max {DAILY_SESSIONS}/day, {BURST_PER_MIN}/min)  say-it={RT_STT_MODEL}", flush=True)

@@ -2,7 +2,8 @@
 # Deploy Shirley to Heroku. See DEPLOY.md and wiki/hosting.md.
 #   HEROKU_APP=<your-app> ./deploy.sh
 # Copies server/server.py + the Heroku files and app/ into a temporary git repo and force-pushes it.
-# Nothing else is copied: never .env, recordings/, logs/ or .tts_cache/.
+# Also the café menu packs: server/packs/*.json (generic, tracked) and private/packs/*.json (the real menu,
+# git-ignored) into packs-private/ of the build only. Nothing else: never .env, recordings/, logs/ or .tts_cache/.
 set -euo pipefail
 
 # The app name comes from $HEROKU_APP, or from private/deploy.env (git-ignored) if you keep one.
@@ -21,6 +22,12 @@ trap 'rm -rf "$BUILD"' EXIT
 cp "$HERE/server.py" "$BUILD/"
 mkdir "$BUILD/app" && cp "$APPDIR/index.html" "$BUILD/app/"
 cp "$HERE/Procfile" "$HERE/.python-version" "$HERE/requirements.txt" "$BUILD/"
+mkdir "$BUILD/packs" && cp "$HERE"/packs/*.json "$BUILD/packs/"
+PRIVATE_PACKS="$HERE/../private/packs"
+if compgen -G "$PRIVATE_PACKS/*.json" > /dev/null; then
+  mkdir "$BUILD/packs-private" && cp "$PRIVATE_PACKS"/*.json "$BUILD/packs-private/"
+  echo "Including the private menu pack(s) (names only): $(cd "$PRIVATE_PACKS" && ls *.json | tr '\n' ' ')"
+fi
 printf '.env\nrecordings/\nlogs/\n.tts_cache/\n__pycache__/\n' > "$BUILD/.gitignore"
 
 cd "$BUILD"

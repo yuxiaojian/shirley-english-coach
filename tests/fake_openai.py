@@ -1,6 +1,6 @@
 """Minimal fake of the OpenAI endpoints the POC uses, to test it offline.
 
-Realtime: /realtime/client_secrets mints ek_<kind>_<n> (kind = translate | ask | sayit, read from the session
+Realtime: /realtime/client_secrets mints ek_<kind>_<n> (kind = translate | ask | sayit | buddy, read from the session
 config) and /realtime/calls answers with an SDP that names the kind, so tests/rt_shim.js knows which side to play.
 /realtime/calls answers CORS (the page calls it directly in direct mode)."""
 import json
@@ -29,6 +29,14 @@ def session_kind(req):
         return "sayit"
     assert s["type"] == "realtime" and s["model"] in ("gpt-realtime-2.1", "gpt-realtime-2.1-mini"), s["model"]
     assert s["audio"]["input"]["turn_detection"] is None
+    if s["instructions"].startswith("You are Buddy"):  # the child's English chat: no tools, his words transcribed
+        assert "tools" not in s and "tool_choice" not in s, "Buddy has no card tool"
+        assert s["output_modalities"] == ["audio"]
+        assert s["audio"]["input"]["transcription"]["model"], s["audio"]["input"]
+        assert s["audio"]["output"]["voice"] in ("shimmer", "sage", "coral", "verse"), s["audio"]["output"]
+        assert "English only" in s["instructions"] and "Mom or Dad" in s["instructions"]
+        assert "Chinese" in s["instructions"] and "{tip_lang}" not in s["instructions"]
+        return "buddy"
     tool = s["tools"][0]
     assert tool["name"] == "show_card" and tool["type"] == "function"
     assert s["audio"]["output"]["voice"] in ("coral", "sage", "alloy")

@@ -110,6 +110,14 @@ async def ui(base, workdir):
         await pg.wait_for_timeout(500)
         turns = lambda: pg.locator(".turn").count()
 
+        print("Profile picker")
+        check(await pg.is_visible("#picker") and not await pg.is_visible("#btn-translate"),
+              "First start shows the profile picker, not a profile")
+        check("Coach · 练英语" in await pg.inner_text("#pick-coach") and "Buddy" in await pg.inner_text("#pick-buddy"),
+              "The picker has the two default names")
+        await pg.click("#pick-coach"); await pg.wait_for_timeout(200)
+        check(await pg.is_visible("#btn-translate") and await pg.is_visible("#btn-switch"), "Coach opens with a switch control")
+
         print("Translate")
         await pg.click("#btn-translate"); await pg.wait_for_timeout(800)
         check(await pg.is_disabled("#btn-ask"), "Ask is disabled while Translate records")
@@ -175,6 +183,34 @@ async def ui(base, workdir):
         check("Classic" in await pg2.inner_text("#toast"), "Realtime failure falls back to Classic")
         await pg2.click("#btn-ask"); await pg2.wait_for_timeout(2500)
 
+        print("Buddy on the laptop (server relays the SDP)")
+        await pg.reload(); await pg.wait_for_timeout(400)
+        check(await pg.is_visible("#btn-translate"), "The last profile (Coach) opens again after a reload")
+        coach_n = await turns()
+        await pg.click("#btn-switch"); await pg.wait_for_timeout(200)
+        check("last used" in await pg.inner_text("#pick-coach"), "The picker marks the last profile")
+        await pg.click("#pick-buddy"); await pg.wait_for_timeout(300)
+        check(await pg.is_visible("#b-talk") and not await pg.is_visible("#btn-translate") and await pg.locator(".bub").count() == 0,
+              "Buddy shows its own screen, with none of Coach's turns")
+        await pg.evaluate("window.__rtSent = []")
+        relayed = []
+        pg.on("request", lambda r: "/api/realtime/connect" in r.url and relayed.append(dict(
+            kv.split("=", 1) for kv in r.url.split("?", 1)[1].split("&")).get("kind")))
+        await pg.click("#b-talk"); await pg.wait_for_timeout(900); await pg.click("#b-talk")
+        await pg.wait_for_selector(".bub.me:not(.wait)", timeout=8000)
+        await pg.wait_for_function("document.querySelector('.bub.bot') && !document.querySelector('.bub.bot').classList.contains('wait')"
+                                   " && document.querySelector('.bub.bot').textContent.includes('sunsets')", timeout=8000)
+        check("sky blue" in await pg.inner_text(".bub.me"), "Laptop Buddy: his words are shown")
+        await pg.wait_for_timeout(800)
+        check((await pg.evaluate("window.__pcKinds"))[-1] == "buddy" and relayed == ["buddy"],
+              "Laptop Buddy: a Buddy session, its SDP relayed by the server", (await pg.evaluate("window.__pcKinds"), relayed))
+        ev = await pg.evaluate("window.__rtSent.map(e => e.type)")
+        check(ev == ["input_audio_buffer.clear", "input_audio_buffer.commit", "response.create"], "Laptop Buddy event order", ev)
+        await pg.click("#b-switch"); await pg.click("#pick-coach"); await pg.wait_for_timeout(300)
+        check(await turns() == coach_n and await pg.locator(".bub:visible").count() == 0
+              and "sky" not in await pg.inner_text("#coach-ui"), "Back in Coach: its turns, nothing of Buddy's",
+              (await turns(), coach_n))
+
         check(not errs, "No page errors", errs)
         await b.close()
 
@@ -183,6 +219,7 @@ async def ui(base, workdir):
     rt = [l for l in lines if l.get("engine") == "realtime"]
     check(any(l.get("audio_cost_usd", 0) > 0 for l in rt), "Realtime turns are logged with cost")
     check(any(f.name.endswith("-ask.webm") for f in (workdir / "recordings").iterdir()), "Realtime Ask recording saved")
+    check(not any("sky" in json.dumps(l) for l in lines), "Laptop Buddy: nothing of the chat is logged on the server")
 
 
 TOKEN = "test-device-token"
@@ -244,6 +281,7 @@ async def hosted_ui(base):
         check(await pg.evaluate("document.cookie.includes('shirley_token')") is False, "Page scripts can't read the token")
         errs.clear()  # the 401 of the no-token visit above is expected
         r = await pg.goto(base + "/"); await pg.wait_for_timeout(500)
+        await pg.click("#pick-coach"); await pg.wait_for_timeout(200)
         csp = (await r.all_headers()).get("content-security-policy", "")
         check("connect-src 'self' http://127.0.0.1:" in csp and "unsafe-inline" not in csp.split("script-src", 1)[1].split(";")[0],
               "Hosted: CSP limits fetches to the server and OpenAI, scripts by hash", csp)
@@ -272,7 +310,7 @@ async def hosted_ui(base):
               "Hosted: a reply from the model in a Translate turn is not shown")
         check(len(said) == 1 and LEAK not in said[0] and said[0].rstrip().endswith("\n\nIs it going to rain tomorrow?"),
               "Hosted: a Translate read-aloud is exactly the English, never the reply", said)
-        hist = await pg.evaluate("localStorage.getItem('shirley.history')")
+        hist = await pg.evaluate("localStorage.getItem('shirley.p.coach.history')")
         check(LEAK not in hist, "Hosted: the reply isn't kept in history either")
         await pg.evaluate("window.__translateArgs = null")
         await pg.wait_for_timeout(1800)
@@ -298,15 +336,16 @@ async def hosted_ui(base):
             const q = r.result.transaction('clips').objectStore('clips').getAllKeys(); q.onsuccess = () => res(q.result); }; })""")
         check(any(i.endswith(":me") for i in ids) and any(i.endswith(":shirley") for i in ids),
               "Hosted: her audio and Shirley's are kept in IndexedDB", ids)
+        check(ids and all(i.startswith("coach/") for i in ids), "Hosted: Coach's clips are keyed per profile", ids)
         await pg.click(".turn:last-child .eng .play"); await pg.wait_for_timeout(400)
         check(not any(path == "/api/tts" for _, path, _ in to_server), "Hosted: ▶ replays a stored clip (no server TTS)")
-        check(len(await pg.evaluate("localStorage.getItem('shirley.costlog')") or "") > 10, "Hosted: the cost log stays in localStorage")
+        check(len(await pg.evaluate("localStorage.getItem('shirley.p.coach.costlog')") or "") > 10, "Hosted: the cost log stays in localStorage")
 
         print("Swipe left to delete")
         n0 = await pg.evaluate("document.querySelectorAll('#stream .turn').length")
-        h0 = await pg.evaluate("JSON.parse(localStorage.getItem('shirley.history')).length")
+        h0 = await pg.evaluate("JSON.parse(localStorage.getItem('shirley.p.coach.history')).length")
         last = pg.locator("#stream .turn").last
-        clip_id = await pg.evaluate("JSON.parse(localStorage.getItem('shirley.history')).slice(-1)[0].clip")
+        clip_id = await pg.evaluate("JSON.parse(localStorage.getItem('shirley.p.coach.history')).slice(-1)[0].clip")
         await last.scroll_into_view_if_needed()
         bb = await last.bounding_box()
         y = bb["y"] + 20
@@ -315,11 +354,19 @@ async def hosted_ui(base):
             await pg.mouse.move(bb["x"] + bb["width"] - 20 - i * 20, y)
         await pg.mouse.up(); await pg.wait_for_timeout(300)
         check(await last.evaluate("el => el.classList.contains('swiped')"), "A left swipe reveals Delete")
+        touch_swipe = """sel => { const el = document.querySelector(sel); const r = el.getBoundingClientRect();
+            const t = (x) => new Touch({identifier: 1, target: el, clientX: x, clientY: r.top + 20});
+            el.dispatchEvent(new TouchEvent('touchstart', {bubbles: true, touches: [t(r.right - 20)], changedTouches: [t(r.right - 20)]}));
+            el.dispatchEvent(new TouchEvent('touchend', {bubbles: true, touches: [], changedTouches: [t(r.right - 180)]}));
+            return document.getElementById('pages').classList.contains('review'); }"""
+        check(not await pg.evaluate(touch_swipe, "#stream .turn:last-child"), "A left swipe on a card doesn't switch to Review")
+        check(await pg.evaluate(touch_swipe, "#coach"), "A left swipe off the cards still switches to Review")
+        await pg.evaluate("document.getElementById('tab-coach').click()")
         await last.locator(".del").click(); await pg.wait_for_timeout(300)
         check(await pg.evaluate("document.querySelectorAll('#stream .turn').length") == n0 - 1, "Delete removes the turn from the screen")
-        check(await pg.evaluate("JSON.parse(localStorage.getItem('shirley.history')).length") == h0 - 1, "Delete removes it from history")
+        check(await pg.evaluate("JSON.parse(localStorage.getItem('shirley.p.coach.history')).length") == h0 - 1, "Delete removes it from history")
         left = await pg.evaluate("""id => new Promise(res => { const r = indexedDB.open('shirley', 1); r.onsuccess = () => {
-            const q = r.result.transaction('clips').objectStore('clips').getAllKeys(); q.onsuccess = () => res(q.result.filter(k => k.startsWith(id + ':'))); }; })""", clip_id)
+            const q = r.result.transaction('clips').objectStore('clips').getAllKeys(); q.onsuccess = () => res(q.result.filter(k => k.startsWith('coach/' + id + ':'))); }; })""", clip_id)
         check(clip_id and left == [], "Delete removes its recordings from the phone", (clip_id, left))
 
         allowed = {("GET", "/"), ("GET", "/api/config"), ("POST", "/api/session")}
@@ -329,6 +376,206 @@ async def hosted_ui(base):
         check(await pg.evaluate("localStorage.getItem('shirley.token')") is None and "需要设备密钥" not in await pg.inner_text("#toast"),
               "Hosted: turns work on the cookie alone (no token in localStorage)")
         check(not errs, "Hosted: no page errors", errs)
+        await b.close()
+
+
+IDB_KEYS = """() => new Promise(res => { const r = indexedDB.open('shirley', 1); r.onsuccess = () => {
+    const q = r.result.transaction('clips').objectStore('clips').getAllKeys(); q.onsuccess = () => res(q.result); }; })"""
+SEED_OLD = """() => new Promise(res => {
+    // Data as the phone had it before profiles: un-prefixed localStorage keys and clip ids without a profile.
+    const turn = {heard: 'OLD-HEARD 我想喝咖啡', mode: 'translate', english: 'I would like a coffee.', tip: '', clip: '111',
+                  asked: false, engine: 'realtime · translate', timings: {}, cost: 0.001};
+    localStorage.setItem('shirley.history', JSON.stringify([turn]));
+    localStorage.setItem('shirley.cards', JSON.stringify([{id: 1, front: '我想喝咖啡', back: 'I would like a coffee.', tip: '', clip: '111',
+                         state: 'active', ivl: 0, due: 0, created: 1}]));
+    localStorage.setItem('shirley.meta', JSON.stringify({day: '2026-11-01', added: 1, reviewed: 3}));
+    localStorage.setItem('shirley.settings', JSON.stringify({tip: 'en', voice: 'sage', slow: true, limit: 7, timing: true, askEngine: 'rt-mini'}));
+    localStorage.setItem('shirley.costlog', JSON.stringify([{ts: 'x', kind: 'translate', cost: 0.001}]));
+    localStorage.removeItem('shirley.migrated');
+    const r = indexedDB.open('shirley', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('clips', {keyPath: 'id'});
+    r.onsuccess = () => { const tx = r.result.transaction('clips', 'readwrite'), os = tx.objectStore('clips');
+      const blob = new Blob([new Uint8Array(3000).fill(7)], {type: 'audio/webm'});
+      os.put({id: '111:me', blob, size: blob.size, ts: 1, kind: 'translate'});
+      os.put({id: '111:shirley', blob, size: blob.size, ts: 2, kind: 'translate'});
+      tx.oncomplete = () => res(true); };
+  })"""
+
+
+async def wait_until(pg, js, timeout=8000):
+    """Poll a JS expression with evaluate (wait_for_function evaluates strings, which the hosted CSP forbids)."""
+    end = time.time() + timeout / 1000
+    while time.time() < end:
+        if await pg.evaluate(js):
+            return True
+        await pg.wait_for_timeout(100)
+    raise TimeoutError(js)
+
+
+async def buddy_turn(pg, n):
+    """Tap the talk button, speak, tap again; wait until Buddy's bubble has his answer (n bubbles from Buddy)."""
+    await pg.click("#b-talk"); await pg.wait_for_timeout(900); await pg.click("#b-talk")
+    await wait_until(pg, f"document.querySelectorAll('.bub.bot:not(.wait)').length >= {n}")
+    await pg.wait_for_timeout(900)
+
+
+async def profiles_ui(base):
+    """Hosted (direct): migration of the old data into Coach, Buddy over WebRTC, isolation, Past chats, Backup/Restore."""
+    async with async_playwright() as p:
+        b = await launch(p)
+        ctx = await b.new_context(accept_downloads=True)
+        await ctx.add_init_script(SHIM)
+        pg = await ctx.new_page()
+        errs, to_server = [], []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.on("console", lambda m: m.type == "error" and "favicon" not in m.text and errs.append(m.text))
+        pg.on("request", lambda r: r.url.startswith(base) and to_server.append((r.method, r.url.split("?")[0][len(base):], r.post_data)))
+        await pg.goto(base + "/?t=" + TOKEN); await pg.wait_for_timeout(400)
+
+        print("Migration of pre-profile data into Coach")
+        await pg.evaluate("localStorage.clear()")
+        await pg.evaluate(SEED_OLD)
+        await pg.reload(); await pg.wait_for_timeout(600)
+        check(await pg.is_visible("#picker"), "After the update: the picker first")
+        keys = await pg.evaluate("Object.keys(localStorage).sort()")
+        check(not any(k in keys for k in ("shirley.history", "shirley.cards", "shirley.meta", "shirley.settings", "shirley.costlog"))
+              and all(f"shirley.p.coach.{k}" in keys for k in ("history", "cards", "meta", "settings", "costlog")),
+              "Old localStorage keys moved into Coach", keys)
+        ids = sorted(await pg.evaluate(IDB_KEYS))
+        check(ids == ["coach/111:me", "coach/111:shirley"], "Old clips renamed into Coach", ids)
+        await pg.click("#pick-coach"); await pg.wait_for_timeout(300)
+        check("OLD-HEARD" in await pg.inner_text("#stream"), "Coach shows the old history")
+        await pg.click("#btn-settings")
+        check(await pg.input_value("#s-tip") == "en" and await pg.input_value("#s-voice") == "sage"
+              and await pg.input_value("#s-limit") == "7", "Coach keeps the old settings")
+        await pg.click("#s-done")
+        await pg.click("#tab-review"); await pg.wait_for_timeout(300)
+        check("今日" in await pg.inner_text(".rv-head") and await pg.locator("#rv-show").count() == 1, "Coach keeps the old review cards")
+        await pg.click("#tab-coach")
+        await pg.click("#stream .turn .heard .play"); await pg.wait_for_timeout(300)
+        check("没有录音" not in await pg.inner_text("#toast"), "An old clip still plays after the move")
+        await pg.reload(); await pg.wait_for_timeout(500)
+        check((await pg.evaluate("JSON.parse(localStorage.getItem('shirley.p.coach.history')).length")) == 1
+              and sorted(await pg.evaluate(IDB_KEYS)) == ids, "The move runs once (a reload changes nothing)")
+
+        print("Buddy (direct)")
+        await pg.click("#btn-switch"); await pg.click("#pick-buddy"); await pg.wait_for_timeout(300)
+        check(await pg.locator("#stream .turn:visible").count() == 0 and await pg.locator(".bub").count() == 0,
+              "Buddy shows nothing of Coach's")
+        check(not await pg.is_visible("#tab-review") and await pg.locator(".bbar .sayit-btn").count() == 0,
+              "Buddy has no Review, cards or Say it")
+        await pg.evaluate("window.__rtSentByKind.buddy = []")
+        await buddy_turn(pg, 1)
+        check(await pg.locator(".bub.me").count() == 1 and "sky blue" in await pg.inner_text(".bub.me"), "Buddy: his words in a bubble")
+        check("sunsets" in await pg.inner_text(".bub.bot"), "Buddy: Buddy's words in a bubble")
+        await pg.evaluate("window.__buddyHeard = 'Tell me a riddle'; window.__buddySays = 'What has keys but cannot open locks? A piano!'")
+        await buddy_turn(pg, 2)
+        check(await pg.evaluate("window.__pcKinds.filter(k => k === 'buddy').length") == 1, "Buddy: one session for the whole chat")
+        sent = await pg.evaluate("window.__rtSentByKind.buddy.map(e => e.type)")
+        check(sent == ["input_audio_buffer.clear", "input_audio_buffer.commit", "response.create"] * 2, "Buddy event order", sent)
+        chats = await pg.evaluate("JSON.parse(localStorage.getItem('shirley.p.buddy.chats'))")
+        check(len(chats) == 1 and [m["who"] for m in chats[0]["msgs"]] == ["me", "bot", "me", "bot"]
+              and "piano" in chats[0]["msgs"][3]["text"], "Buddy: the transcript is stored on the phone", chats)
+        check(all(k.startswith("coach/") for k in await pg.evaluate(IDB_KEYS)), "Buddy: no audio is kept")
+        check((await pg.evaluate("JSON.parse(localStorage.getItem('shirley.p.coach.history')).length")) == 1
+              and "sky" not in (await pg.evaluate("localStorage.getItem('shirley.p.coach.history')")),
+              "Buddy's chat doesn't touch Coach's data")
+        check(len(await pg.evaluate("localStorage.getItem('shirley.p.buddy.costlog')") or "") > 10, "Buddy has its own cost log")
+
+        print("Buddy: interrupting, New chat, Past chats")
+        await pg.evaluate("window.__buddyMs = 3000; window.__rtSentByKind.buddy = []")
+        await pg.click("#b-talk"); await pg.wait_for_timeout(900); await pg.click("#b-talk")
+        await pg.wait_for_selector("#b-talk.speaking", timeout=5000)
+        await pg.click("#b-talk"); await pg.wait_for_timeout(300)
+        types = await pg.evaluate("window.__rtSentByKind.buddy.map(e => e.type)")
+        check("response.cancel" in types and "output_audio_buffer.clear" in types, "Buddy: a tap while he talks interrupts him", types)
+        await pg.click("#b-talk"); await pg.wait_for_timeout(300)   # finish that recording
+        await pg.evaluate("window.__buddyMs = 600"); await pg.wait_for_timeout(1500)
+        await pg.click("#b-new"); await pg.wait_for_timeout(300)
+        check(await pg.locator(".bub").count() == 0 and "Hi!" in await pg.inner_text("#bchat"), "New chat starts empty")
+        await buddy_turn(pg, 1)
+        check(await pg.evaluate("window.__pcKinds.filter(k => k === 'buddy').length") == 2, "New chat starts a new session")
+        await pg.click("#b-past"); await pg.wait_for_timeout(200)
+        check(await pg.locator(".pc-item").count() == 2, "Past chats lists both chats")
+        await pg.locator(".pc-item").nth(1).locator(".turn-inner").click(); await pg.wait_for_timeout(200)
+        view = await pg.inner_text("#b-panel-body")
+        check("sky blue" in view and "piano" in view, "A past chat shows the whole transcript", view)
+        await pg.click("#b-panel-back"); await pg.wait_for_timeout(200)
+        row = pg.locator(".pc-item").nth(1)
+        bb = await row.bounding_box(); y = bb["y"] + 20
+        await pg.mouse.move(bb["x"] + bb["width"] - 20, y); await pg.mouse.down()
+        for i in range(1, 9):
+            await pg.mouse.move(bb["x"] + bb["width"] - 20 - i * 20, y)
+        await pg.mouse.up(); await pg.wait_for_timeout(300)
+        await row.locator(".del").click(); await pg.wait_for_timeout(200)
+        check(await pg.locator(".pc-item").count() == 1 and len(await pg.evaluate("JSON.parse(localStorage.getItem('shirley.p.buddy.chats'))")) == 1,
+              "Swipe-to-delete removes a past chat")
+        await pg.click("#b-panel-back")
+        await buddy_turn(pg, 2)   # a second turn in the current chat
+        await pg.reload(); await pg.wait_for_timeout(500)
+        check(await pg.is_visible("#b-talk") and await pg.locator(".bub").count() == 4, "Buddy reopens with the current chat")
+
+        print("Settings: names stay on the phone")
+        await pg.click("#b-settings"); await pg.fill("#s-name", "Space Pal"); await pg.click("#s-done")
+        check(await pg.inner_text("#b-name") == "Space Pal", "Buddy can be renamed")
+        await pg.click("#b-switch")
+        check("Space Pal" in await pg.inner_text("#pick-buddy"), "The picker shows the new name")
+        await pg.click("#pick-buddy")
+
+        print("Backup and Restore")
+        before = await pg.evaluate("JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)]))")
+        await pg.click("#b-settings")
+        async with pg.expect_download() as dl:
+            await pg.click("#s-backup")
+        path = await (await dl.value).path()
+        bk = json.loads(Path(path).read_text())
+        check(bk["app"] == "shirley" and bk["version"] == 1 and "shirley.p.coach.history" in bk["local"]
+              and "shirley.p.buddy.chats" in bk["local"] and any(c["id"] == "coach/111:me" and c["data"] for c in bk["clips"]),
+              "Backup: one JSON file with both profiles and the clips", list(bk.get("local", {})))
+        check("shirley.token" not in bk["local"], "Backup: no device token in the file")
+        await pg.evaluate("window.ShirleyShell = {saveBackup: (n, t) => { window.__saved = [n, t.length]; return '/storage/Download/' + n; }}")
+        await pg.click("#s-backup"); await pg.wait_for_timeout(500)
+        saved = await pg.evaluate("window.__saved")
+        check(saved and saved[0].startswith("shirley-backup-") and saved[1] > 1000 and "/storage/Download/" in await pg.inner_text("#toast"),
+              "Backup: the kiosk shell's saveBackup gets the file, and the path is shown", saved)
+        await pg.click("#s-done")
+        # clear the phone
+        await pg.evaluate("""() => new Promise(res => { localStorage.clear(); const r = indexedDB.open('shirley', 1);
+            r.onsuccess = () => { const tx = r.result.transaction('clips', 'readwrite'); tx.objectStore('clips').clear(); tx.oncomplete = () => res(true); }; })""")
+        await pg.reload(); await pg.wait_for_timeout(500)
+        await pg.click("#pick-coach"); await pg.wait_for_timeout(200)
+        check(await pg.locator("#stream .turn").count() == 0 and await pg.evaluate(IDB_KEYS) == [], "Cleared: nothing left")
+        await pg.click("#btn-settings")
+        await pg.set_input_files("#s-restore-file", path); await pg.wait_for_timeout(300)
+        check(await pg.is_visible("#confirm") and "替换" in await pg.inner_text("#confirm") and "Replace" in await pg.inner_text("#confirm"),
+              "Restore asks first, in Chinese and English")
+        await pg.click("#confirm-no"); await pg.wait_for_timeout(200)
+        check(await pg.evaluate(IDB_KEYS) == [], "Cancel changes nothing")
+        await pg.set_input_files("#s-restore-file", path); await pg.wait_for_timeout(300)
+        await pg.click("#confirm-yes"); await pg.wait_for_timeout(800)
+        after = await pg.evaluate("JSON.stringify(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)]))")
+        b_keys = {k for k, _ in json.loads(before)} - {"shirley.profile"}
+        a = dict(json.loads(after))
+        check(all(a.get(k) == v for k, v in json.loads(before) if k in b_keys), "Restore brings back every localStorage key",
+              sorted(b_keys - set(a)))
+        check(sorted(await pg.evaluate(IDB_KEYS)) == ["coach/111:me", "coach/111:shirley"], "Restore brings back the clips")
+        check(await pg.is_visible("#picker"), "After Restore: the picker")
+        await pg.click("#pick-coach"); await pg.wait_for_timeout(300)
+        check("OLD-HEARD" in await pg.inner_text("#stream"), "Restored Coach history is shown")
+        await pg.click("#stream .turn .heard .play"); await pg.wait_for_timeout(300)
+        check("没有录音" not in await pg.inner_text("#toast"), "A restored clip plays")
+        await pg.click("#btn-switch"); await pg.click("#pick-buddy"); await pg.wait_for_timeout(300)
+        check(await pg.locator(".bub").count() == 4 and "Space Pal" == await pg.inner_text("#b-name"), "Restored Buddy chat and name")
+        bad = Path(path).with_name("not-a-backup.json"); bad.write_text('{"hello": 1}')
+        await pg.click("#b-settings"); await pg.set_input_files("#s-restore-file", str(bad)); await pg.wait_for_timeout(300)
+        check(not await pg.is_visible("#confirm") and "isn’t a Shirley backup" in await pg.inner_text("#toast"), "A wrong file is refused")
+        await pg.click("#s-done")
+
+        allowed = {("GET", "/"), ("GET", "/api/config"), ("POST", "/api/session")}
+        extra = [(m, pth) for m, pth, _ in to_server if (m, pth) not in allowed]
+        check(not extra and {d for m, pth, d in to_server if pth == "/api/session"} == {"{}"},
+              "Profiles: no learner audio or text goes to the server", extra)
+        check(not errs, "Profiles: no page errors", errs)
         await b.close()
 
 
@@ -361,6 +608,16 @@ def hosted(fake_port):
         check(session_status(base, ctype="text/plain") == 415, "Session: non-JSON is refused")
         check(session_status(base, query="kind=chat&tip=zh&voice=coral&slow=0") == 400, "Session: an unknown kind is refused")
         check(session_status(base, query="kind=ask&tip=zh&voice=coral&slow=0&model=gpt-5") == 400, "Session: an unlisted model is refused")
+        bq = "kind=buddy&tip=en&voice=shimmer&slow=0&model=gpt-realtime-2.1-mini"
+        check(session_status(base, query=bq, cookie=False) == 401, "Buddy session: refused without the device cookie")
+        check(session_status(base, query=bq, origin="https://evil.example") == 403, "Buddy session: refused from a foreign Origin")
+        check(session_status(base, query=bq, site="cross-site") == 403, "Buddy session: refused cross-site")
+        check(session_status(base, query="kind=buddy&tip=en&voice=shimmer&slow=0&model=gpt-5") == 400, "Buddy session: an unlisted model is refused")
+        check(session_status(base, query="kind=buddy&tip=en&voice=nova&slow=0&model=gpt-realtime-2.1-mini") == 400, "Buddy session: an unlisted voice is refused")
+        r = json.loads(_opener.open(urllib.request.Request(base + "/api/session?" + bq, data=b"{}", method="POST", headers={
+            "Cookie": "shirley_token=" + TOKEN, "Origin": base, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json"}), timeout=10).read())
+        check(r["value"].startswith("ek_buddy") and r["model"] == "gpt-realtime-2.1-mini", "Buddy session: minted with the Buddy config",
+              {k: v for k, v in r.items() if k != "value"})
         h = {"Cookie": "shirley_token=" + TOKEN, "Origin": base, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json"}
         r = json.loads(_opener.open(urllib.request.Request(base + "/api/session?kind=sayit&tip=zh&voice=coral&slow=0",
                                                            data=b"{}", method="POST", headers=h), timeout=10).read())
@@ -376,9 +633,23 @@ def hosted(fake_port):
     stdout = out.read().decode()
     check(not (work / "logs").exists() and not (work / "recordings").exists(), "Hosted: no logs/ or recordings/ folder")
     check(sum(l.startswith("session ") for l in stdout.splitlines()) >= 4, "Hosted: one metadata line per session")
+    check('"kind": "buddy"' in stdout, "Hosted: a metadata line for the Buddy session")
     check("SECRET" not in stdout and "咖啡" not in stdout and "coffee" not in stdout and "rain" not in stdout and LEAK not in stdout,
           "Hosted: stdout has no learner or coach text")
     check(TOKEN not in stdout and "ek_" not in stdout, "Hosted: neither the device token nor a client secret is printed")
+    shutil.rmtree(work, ignore_errors=True)
+
+    print("Hosted: profiles, Buddy, Backup")
+    srv, base, work, out = start_server(fake_port)
+    try:
+        asyncio.run(profiles_ui(f"http://localhost:{base.rsplit(':', 1)[1]}"))
+    finally:
+        srv.terminate(); srv.wait(5)
+    out.seek(0)
+    stdout = out.read().decode()
+    check(sum('"kind": "buddy"' in l for l in stdout.splitlines()) >= 2, "Buddy: one metadata line per session")
+    check("sky" not in stdout and "piano" not in stdout and "riddle" not in stdout and "OLD-HEARD" not in stdout,
+          "Buddy: stdout has none of the chat")
     shutil.rmtree(work, ignore_errors=True)
 
     print("Hosted: limits")

@@ -21,7 +21,7 @@ Browser (laptop, or Pixel over USB via adb reverse)
 
 ```
 Phone (Chrome at the Heroku HTTPS URL; later a native app)
-  ├─ POST /api/session?kind=translate|ask|sayit ──> server.py ──> OpenAI /realtime/client_secrets
+  ├─ POST /api/session?kind=translate|ask|sayit|buddy ──> server.py ──> OpenAI /realtime/client_secrets
   │      (device cookie, same Origin, Sec-Fetch-Site, JSON,            (the key stays on the server)
   │       daily + burst caps)          <── {value: "ek_…", expires_at, model, calls_url}
   └─ SDP offer ──POST calls_url, Bearer ek_…──> OpenAI /realtime/calls
@@ -37,12 +37,12 @@ Her audio, her text, Shirley's answers, recordings and the cost log never pass t
 | `POST /api/turn?tip=&voice=&slow=&answer=` | audio (webm/mp4) or JSON `{text}` | card JSON + `audio_b64` + `reply_audio_b64` + timings | `answer=1` is Classic Ask; `answer=0` blanks `reply` |
 | `POST /api/transcribe` | audio | `{text, ms}` | Say-it attempts; `language=en`, no target hint |
 | `POST /api/tts?voice=&slow=` | JSON `{text}` | MP3 | Cached in `.tts_cache/` by model + voice + pace + text |
-| `POST /api/realtime/connect?tip=&voice=&slow=&model=` | SDP offer | SDP answer | Mints a client secret with the session config, then POSTs the SDP to `/realtime/calls` with it |
+| `POST /api/realtime/connect?kind=&tip=&voice=&slow=&model=` | SDP offer | SDP answer | Mints a client secret with the session config, then POSTs the SDP to `/realtime/calls` with it. `kind` is `ask` (default) or `buddy`; prints one `session {"kind", "model", "relay": true, "ts"}` line |
 | `POST /api/recording` | audio | `{name}` | Saves Realtime Ask audio as `recordings/*-ask.webm` |
 | `POST /api/log` | turn JSON (incl. `usage`) | `{audio_cost_usd}` | Realtime turns are logged by the page |
 | `POST /api/session?kind=&tip=&voice=&slow=&model=` | `{}` (JSON) | `{value, expires_at, model, calls_url}` | **Direct mode only** (404 otherwise). See below |
 
-`GET /api/config` also returns `direct`, `rt_stt_model` and `rt_prices` (the page computes the cost itself when
+`GET /api/config` also returns `direct`, `rt_stt_model`, `rt_prices`, `buddy_model` and `buddy_voice` (the page computes the cost itself when
 direct). **Hosted, the proxy endpoints `/api/turn`, `/api/transcribe`, `/api/tts`, `/api/recording`, `/api/log` and
 `/api/realtime/connect` return 404.** With `SHIRLEY_DIRECT=1` on the laptop they stay, for Classic, `eval.py` and
 USB testing.
@@ -73,7 +73,8 @@ a 401 the page shows only the calm setup message, and new taps show it again ins
 ## Direct mode: `POST /api/session`
 
 The server builds the whole session config; the page picks only `kind`, `tip` (zh | en), `voice` (the list),
-`slow` (0 | 1) and `model` (one of `SHIRLEY_RT_MODELS`; ignored for `sayit`). Anything else is a 400. The secret
+`slow` (0 | 1) and `model` (one of `SHIRLEY_RT_MODELS`; ignored for `sayit`; for `buddy` also `SHIRLEY_BUDDY_MODEL`).
+Anything else is a 400. The secret
 is minted with `expires_after: {anchor: "created_at", seconds: 60}`; that only limits *starting* a session (a
 started session runs on, and one secret could start several sessions within the 60 s).
 
@@ -81,6 +82,7 @@ started session runs on, and one secret could start several sessions within the 
 | --- | --- |
 | `translate` | `type: realtime`, `TRANSLATE_RT_PROMPT`, tool `show_card` **without `reply` or `pronunciation`**, `tool_choice: "required"`, `output_modalities: ["text"]` |
 | `ask` | `type: realtime`, `RT_PROMPT`, `SHOW_CARD_TOOL`, `tool_choice: "auto"`, audio out (as the laptop Realtime Ask) |
+| `buddy` | `type: realtime`, `BUDDY_RT_PROMPT`, **no tools**, `output_modalities: ["audio"]`, `turn_detection: null`, near-field noise reduction, input `transcription: {model: SHIRLEY_BUDDY_STT_MODEL}` (no language forced: he may speak Chinese), voice from the page (default `SHIRLEY_BUDDY_VOICE`, `shimmer`), model `SHIRLEY_BUDDY_MODEL` (default the second `SHIRLEY_RT_MODELS` entry, the mini model). `tip` and `slow` are validated but unused |
 | `sayit` | `type: transcription`, `SHIRLEY_RT_STT_MODEL` (default `gpt-transcribe`), `language: "en"` (`languages: ["en"]` for a `*live*` model), no prompt (no hint of the target), `turn_detection: null`, near-field noise reduction |
 
 **Who may mint a secret.** All of these must pass, in this order:
@@ -131,7 +133,7 @@ passed on, because it can echo part of the key. stdout gets one line per secret:
   slow is on and the clip wasn't recorded slow); ▷ plays her clip; Review cards keep the turn id. There's no server
   TTS, so a turn without a clip (an interrupted answer, or clips dropped by the cap) says "这句没有录音 · No
   recording for this one."
-- **Cost log:** `shirley.costlog` in localStorage (last 300: `ts`, `kind`, `model`, `timings`, `usage`, `cost`).
+- **Cost log:** `shirley.p.<profile>.costlog` in localStorage (last 300: `ts`, `kind`, `model`, `timings`, `usage`, `cost`).
   The cost is computed on the phone from `rt_prices`.
 
 ## Hosted mode (`SHIRLEY_HOSTED=1`)
@@ -152,6 +154,81 @@ All off by default; with no env vars the laptop POC behaves as before. Hosted im
 - `.tts_cache/` on disk is kept (it only holds Shirley's English, and Heroku wipes it on each restart).
 - Deploy: `server/deploy.sh` (see `server/DEPLOY.md`).
 
+## Profiles and storage (Phase 2, 2026-11-29)
+
+The page has two profiles, `coach` and `buddy`, and a picker (`showPicker()` / `enterProfile(p)`). `P` holds the
+active one. Every read or write of a profile's data goes through `store` (the active profile) or `bstore` (always
+Buddy, so a late transcript lands in Buddy's chat even after a switch); device-wide keys through `dev`.
+
+**localStorage layout**
+
+| Key | What |
+| --- | --- |
+| `shirley.profile` | The active profile (`coach` / `buddy`), removed while the picker shows |
+| `shirley.lastProfile` | The last profile used (marked on the picker) |
+| `shirley.names` | `{coach?, buddy?}` display names set in Settings; missing = the defaults "Coach · 练英语" and "Buddy" |
+| `shirley.migrated` | `1` once the pre-profile data has been moved |
+| `shirley.token` | Legacy device token (header), never backed up or restored over |
+| `shirley.p.coach.settings` / `.history` / `.cards` / `.meta` / `.costlog` | Coach: the same values the page used to keep under `shirley.<k>` |
+| `shirley.p.buddy.settings` | `{voice}` |
+| `shirley.p.buddy.chats` | `[{id, started, updated, msgs: [{who: "me" \| "bot", text, ts}]}]`, last 200 chats, text only |
+| `shirley.p.buddy.current` | The id of the open chat |
+| `shirley.p.buddy.costlog` | Buddy's cost log (`kind: "buddy"`) |
+
+**IndexedDB** `shirley` / store `clips` (unchanged schema, keyPath `id`): ids are `<profile>/<turn id>:me` and
+`<profile>/<turn id>:shirley`, each record also has `profile`. History entries and Review cards keep the bare turn id
+(`clip`); `clips.get/put/del` add the active profile. Buddy stores no clips. The 60 MB cap is across both profiles.
+
+**Migration (once, `migrateLocal()` + `migrateClips()`):** on start, each old `shirley.{settings,history,cards,meta,
+costlog}` is copied to `shirley.p.coach.<k>` (unless that already exists) and only then removed; `shirley.migrated`
+is set when every key moved, so a failure (e.g. storage full) is retried next start and loses nothing. When the
+IndexedDB opens, every clip id without a `/` is rewritten as `coach/<id>` in one transaction (put the new record, then
+delete the old). Tested with seeded old data in `tests/e2e.py`.
+
+**Backup file** (`makeBackup()`, version 1):
+
+```
+{app: "shirley", version: 1, created: <ISO>, profiles: ["coach", "buddy"],
+ local: {<every shirley.* localStorage key except shirley.token>: <the raw stored string>},
+ clips: [{id, profile, ts, size, slow?, kind?, type: <mime>, data: <base64>}]}
+```
+
+Restore (`restoreBackup()`) checks `app` and `version` (1..current), asks to confirm, then writes all clips in one
+IndexedDB transaction (clear + put) **first**, and only then replaces the `shirley.*` localStorage keys (keeping
+`shirley.token`), then runs the migration (an old backup could have un-prefixed keys). If the clip write fails,
+nothing has changed. A future version bump must keep reading version 1.
+
+**Bridge contract with the Android shell** (all optional; the page works without any of it, in Chrome and on the laptop):
+
+| Call | Contract |
+| --- | --- |
+| `window.ShirleyShell.saveBackup(filename, text)` | Synchronous; saves `text` (the JSON) as `filename`; returns the saved path, or `""` on failure. The page toasts the path or "备份失败 · Backup failed." Without it the page triggers a normal download |
+| `<input type=file accept=".json,application/json">` | Restore; the shell implements the WebView file chooser |
+| `window.ShirleyShell.isKiosk()` | If true, the page adds class `kiosk` to `<html>` (a styling hook only; nothing depends on it) |
+| `window.ShirleyShell.isShell()` | Not used yet |
+
+## Buddy: one chat (Phase 3, 2026-11-29)
+
+`conns.buddy` is a Realtime connection like the others (`rtConnect('buddy')`), with its own key
+(`buddy|<voice>|<model>`). Direct: `POST /api/session?kind=buddy&tip=en&voice=<v>&slow=0&model=<buddy_model>`. Laptop
+(not direct): the server relays the SDP (`/api/realtime/connect?kind=buddy…`); it needs `rt_available` (a key, not
+mock mode). Events go to `buddyEvent()`.
+
+1. Tap: `input_audio_buffer.clear`; the mic track is enabled; a local recorder runs for the level meter and pause
+   detection only (its audio is discarded).
+2. Tap again or pause: two bubbles appear (his, Buddy's, both "…"); after 250 ms the track is disabled,
+   `input_audio_buffer.commit`, `response.create` (no options: the session's audio output, no tools).
+3. `conversation.item.input_audio_transcription.completed` fills his bubble (matched by the committed `item_id`);
+   `response.output_audio_transcript.delta`/`.done` fill Buddy's. `response.done` ends the turn (if no transcript
+   came, the text in `response.output` is used), saves the chat and logs the cost on the phone.
+4. A tap while Buddy is thinking or speaking sends `response.cancel` / `output_audio_buffer.clear`, then listens.
+   An empty Buddy bubble is dropped.
+5. The connection stays open for the whole chat. It's closed by **New chat**, deleting the open chat, a voice change,
+   switching profile, 10 idle minutes, or an `error` mentioning "expired"; and renewed before 55 minutes (Realtime
+   sessions end at 60, as of 2026-11). When a chat continues on a new connection, its last 12 lines are sent first as
+   `conversation.item.create` messages (`input_text` for his, `output_text` for Buddy's), so Buddy keeps the context.
+6. stdout (server): one metadata line per Buddy session, as for the other kinds. No transcript reaches the server.
+
 ## Prompts
 
 - **`SYSTEM_PROMPT` + `CARD_SCHEMA`** (Translate and Classic Ask). Strict JSON schema: `mode` (translate | polish |
@@ -159,6 +236,15 @@ All off by default; with no env vars the laptop POC behaves as before. Hosted im
   `tip_lang` and `answer_questions: yes|no`.
 - **`RT_PROMPT` + `SHOW_CARD_TOOL`** (Realtime Ask). The same fields plus `pronunciation`. The model must call
   `show_card` before speaking.
+- **`BUDDY_RT_PROMPT`** (Buddy, no tools). English only, even when he speaks Chinese; no translation, tips or
+  corrections; 1–3 short sentences, simple words, often a question back; stories, riddles, jokes, 20 questions, "why"
+  questions, simple science and maths; homework by hints, not answers; honest when unsure. Safety: age-appropriate
+  only; no romance, sexual or violent role-play, gore or scary detail, drugs, weapons how-tos, self-harm; never
+  promotes dangerous challenges or stunts, dieting, weight loss or extreme exercise, or comments negatively on bodies
+  or looks (from OpenAI's usage policies for minors, 2026-11-29); never asks for or repeats personal details; anything
+  worrying or serious feelings → talk to Mom or Dad or a trusted adult; no secrets from parents; says it's a
+  computer helper if asked and doesn't present itself as a replacement for friends; no shopping, links or other apps.
+  `eval.py` doesn't cover it: review real transcripts in Past chats (the Phase 3 gate).
 
 ## Realtime Ask: one turn
 
@@ -186,8 +272,9 @@ Typed Ask in Realtime sends `conversation.item.create` with `input_text`, then s
 - **`logs/turns.jsonl`**: one line per turn. Classic: card + `raw_transcript` + timings. Realtime: `engine`,
   `model`, card, `usage`, `audio_cost_usd`.
 - **`recordings/`**: every spoken turn (`SHIRLEY_SAVE_AUDIO=0` turns this off). This is the test set.
-- **Browser localStorage (`shirley.*`)**: settings, the last 50 turns, cards, the review day counter, and in
-  direct mode the cost log (`shirley.costlog`).
+- **Browser localStorage (`shirley.*`)**: per profile under `shirley.p.<profile>.*` (see "Profiles and storage"):
+  Coach's settings, last 50 turns, cards, review day counter and cost log; Buddy's settings, chat transcripts and
+  cost log.
 - **Browser IndexedDB `shirley` (direct mode)**: her recording and Shirley's answer per turn, capped at 60 MB.
   On the phone this is the only copy.
 - **Approximate cost:** audio tokens × price. Per 1M audio tokens in / out: `gpt-realtime-2.1` $32 / $64,
@@ -202,6 +289,8 @@ Typed Ask in Realtime sends `conversation.item.create` with `input_text`, then s
 | Coach (laptop: Translate, Classic Ask, `eval.py`) | `gpt-4.1-mini` | `SHIRLEY_CHAT_MODEL` | **2027-01-14** |
 | Voice (laptop: Translate, Classic Ask, ▶ replays) | `gpt-4o-mini-tts` | `SHIRLEY_TTS_MODEL` | **2027-01-06** (named replacement: `gpt-realtime-2.1-mini`, which doesn't serve `/audio/speech`) |
 | Realtime (laptop: Ask; direct/hosted: Translate and Ask) | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini` | `SHIRLEY_RT_MODELS` | — |
+| Buddy (Realtime) | the second `SHIRLEY_RT_MODELS` entry (`gpt-realtime-2.1-mini`) | `SHIRLEY_BUDDY_MODEL` | — |
+| Buddy: his words (input transcription in the Buddy session) | `SHIRLEY_RT_STT_MODEL` (`gpt-transcribe`) | `SHIRLEY_BUDDY_STT_MODEL` | — |
 | Say it, direct/hosted (Realtime transcription session) | `gpt-transcribe` | `SHIRLEY_RT_STT_MODEL` | — |
 
 Hosted (direct), nothing uses the three models with shutdown dates. They remain for the laptop's Classic path
@@ -218,7 +307,7 @@ Voices are the set both speech and Realtime offer: alloy, ash, ballad, coral (de
 
 ## Testing
 
-- **`tests/e2e.py`** (76 checks): starts `tests/fake_openai.py` (fakes transcriptions, chat completions, speech,
+- **`tests/e2e.py`** (146 checks as of 2026-11-29): starts `tests/fake_openai.py` (fakes transcriptions, chat completions, speech,
   client_secrets and calls, and asserts on request shapes) and the POC, then drives Chrome via Playwright with a
   fake mic. `tests/rt_shim.js` replaces `RTCPeerConnection` and plays OpenAI's side of the Realtime events. It
   covers Translate, Classic Ask, Realtime Ask (spoken and typed), interrupting, session reuse, the engine switch,
@@ -226,7 +315,13 @@ Voices are the set both speech and Realtime offer: alloy, ash, ballad, coral (de
   cover the token and cookie; `/api/session` refused without the cookie, from a foreign or missing `Origin`,
   without or with a cross-site `Sec-Fetch-Site`, with GET, non-JSON, an unknown kind or model, over the daily cap
   and over 10 a minute; the old endpoints return 404; Translate, Ask and Say it all go direct (the server sees only
-  `/`, `/api/config` and `/api/session` with `{}`); **a Translate turn whose model sends a `reply` (and a `speak`
+  `/`, `/api/config` and `/api/session` with `{}`); the profile picker, the last profile reopening, Coach and
+  Buddy data kept apart; the migration of seeded pre-profile localStorage and clips into Coach (history, settings,
+  cards and a clip that still plays; runs once); Buddy on the laptop relay and direct (both bubbles, one session per
+  chat, interrupting, New chat, Past chats with a transcript view and swipe-to-delete, transcript stored, no audio
+  kept); the `buddy` kind refused without the cookie, from a foreign Origin, cross-site, with an unlisted model or
+  voice, and minted with the Buddy config; Backup (download and the `ShirleyShell.saveBackup` path), clear, Restore
+  with a bilingual confirm (Cancel changes nothing; every key and the clip come back; a wrong file is refused); **a Translate turn whose model sends a `reply` (and a `speak`
   with an answer in it) neither shows nor speaks it**; clips land in IndexedDB; the CSP is present and the page
   works under it; and stdout holds no learner text, token or `ek_`. `fake_openai.py` checks client-secret bodies
   per kind (the Translate tool has no `reply`, the transcription session has no prompt), mints `ek_<kind>_<n>`, and
@@ -246,3 +341,11 @@ Voices are the set both speech and Realtime offer: alloy, ash, ballad, coral (de
 - Laptop: ▶ replay on Realtime cards uses the speech endpoint, so the voice can differ slightly from the live
   answer. Direct: ▶ replays the recorded answer; on Ask that's the English and the answer together.
 - The session caps are in memory, so a dyno restart resets them. That's fine on one Basic dyno.
+- **Buddy is untested against the live API** (2026-11-29). Assumptions to check on the first real chat: OpenAI accepts
+  `audio.input.transcription` with `gpt-transcribe` inside a `type: realtime` session over WebRTC (if not, set
+  `SHIRLEY_BUDDY_STT_MODEL=gpt-live-transcribe` or `gpt-4o-transcribe`); the event names
+  `response.output_audio_transcript.delta/.done` and `conversation.item.input_audio_transcription.completed`; and the
+  60-minute session limit behind the 55-minute renewal.
+- His transcript can arrive after Buddy's answer (it's a separate model); the bubble fills in when it does. A failed
+  transcription shows "(couldn't catch the words)".
+- Buddy's cost line counts audio tokens only, like the others, and isn't shown on his screen (it's in the cost log).

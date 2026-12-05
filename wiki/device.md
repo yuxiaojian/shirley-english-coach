@@ -57,20 +57,23 @@ The mic only works on `localhost` or HTTPS, so the phone reaches the laptop over
    `adb reverse tcp:8000 tcp:8000`, grants Chrome the mic, keeps the screen on while plugged in, and opens
    `http://localhost:8000`.
 
-## Kiosk mode (Phase 4)
+## Kiosk mode
 
-A stock Pixel with no root: the app becomes the device owner, and Android locks the phone to it.
+A stock Pixel with no root: the Android shell (`android/`, package `app.shirley.coach`) becomes the device owner,
+and Android locks the phone to it. Full details, the bridge, and the commands are in **`android.md`**.
 
-1. Factory reset, set up with Wi-Fi only, **add no Google account** (Android refuses a device owner while any
-   account exists).
-2. Turn on USB debugging. Then `adb install coach.apk` and
-   `adb shell dpm set-device-owner <package>/.CoachAdminReceiver`.
-3. On first launch the app configures itself:
-   - sets itself as the default home app and starts lock task mode
-   - allowlists only its own package
-   - hides the status bar and disables the lock screen
-   - schedules system updates for 2–4 a.m.
-4. Turn off USB debugging once it's stable. Exit for maintenance is a hidden gesture plus the parent PIN.
-5. **Updates:** the app checks the backend nightly and installs new APKs itself via PackageInstaller (allowed for
-   the device owner). Installs over ADB and by the device owner are exempt from Android's 2026
-   developer-verification rules for sideloaded apps.
+1. Factory reset, update the system, set up with Wi-Fi only, **add no Google account** (Android refuses a device
+   owner while any account exists).
+2. USB debugging on. `cd android && ./kiosk.sh install && ./kiosk.sh owner && ./kiosk.sh setup`
+   (`owner` runs `adb shell dpm set-device-owner app.shirley.coach/.AdminReceiver`; `setup` sends the device token
+   and the parent PIN without printing them).
+3. On launch the app: allowlists only itself for lock task (no home, recents or notifications), becomes the home
+   app, hides the status bar, disables the lock screen, blocks installs, new users and safe boot, grants itself the
+   mic, and starts lock task. It never blocks factory reset or USB debugging.
+4. Keep USB debugging on: it's the removal backstop (`./kiosk.sh remove`; the APK is test-only).
+5. **Exit:** hold the top-left corner 5 s → parent PIN → "Leave kiosk mode" or "Remove kiosk completely".
+6. **Updates:** the page updates with `server/deploy.sh`; the shell rarely changes and is reinstalled over USB
+   (`./kiosk.sh install`).
+
+**Returning the phone:** follow the return checklist in `android.md` (back up → remove kiosk in the app →
+uninstall → `adb` backstop if needed → factory reset → clean setup screen with no account lock).

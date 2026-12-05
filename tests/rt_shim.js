@@ -1,9 +1,9 @@
 // Stands in for RTCPeerConnection and plays OpenAI's side of the Realtime events, offline.
-// The answer SDP from tests/fake_openai.py names the session kind (translate | ask | sayit); the laptop relay
+// The answer SDP from tests/fake_openai.py names the session kind (translate | ask | sayit | buddy); the laptop relay
 // (no kind) is an Ask session. window.__rtSent logs every client event; window.__rtSentByKind splits them by kind.
 // window.__translateArgs (set by a test) replaces the Translate card, e.g. to send a reply the page must drop.
 window.__rtSent = [];
-window.__rtSentByKind = { translate: [], ask: [], sayit: [] };
+window.__rtSentByKind = { translate: [], ask: [], sayit: [], buddy: [] };
 let n = 0;
 class FakeDC extends EventTarget {
   constructor(pc) { super(); this.pc = pc; this.readyState = 'connecting'; setTimeout(() => { this.readyState = 'open'; this.dispatchEvent(new Event('open')); }, 50); }
@@ -40,6 +40,27 @@ window.__rtHandle = (dc, ev) => {
       emit({ type: 'conversation.item.input_audio_transcription.delta', item_id: 'item_s', delta: 'I realy' }, 60);
       emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'item_s', transcript: 'I realy like this coffee' }, 120);
     }
+    return;
+  }
+  if (kind === 'buddy') {   // a voice chat: his words come back as an input transcript, Buddy's as an audio transcript
+    if (ev.type === 'input_audio_buffer.commit') {
+      const item = 'item_b' + (++n);
+      emit({ type: 'input_audio_buffer.committed', item_id: item }, 10);
+      emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: item,
+             transcript: window.__buddyHeard || 'Why is the sky blue?' }, 120);
+    }
+    if (ev.type === 'response.create') {
+      const said = window.__buddySays || 'Great question! Sunlight bounces off tiny bits of air, and blue light bounces the most. What color do you think sunsets are?';
+      const half = Math.floor(said.length / 2);
+      emit({ type: 'response.created' }, 20);
+      emit({ type: 'output_audio_buffer.started' }, 60);
+      emit({ type: 'response.output_audio_transcript.delta', delta: said.slice(0, half) }, 80);
+      emit({ type: 'response.output_audio_transcript.delta', delta: said.slice(half) }, 100);
+      emit({ type: 'response.output_audio_transcript.done', transcript: said }, 140);
+      emit({ type: 'response.done', response: { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_audio', transcript: said }] }], usage: USAGE2 } }, window.__buddyMs || 600);
+      emit({ type: 'output_audio_buffer.stopped' }, (window.__buddyMs || 600) + 30);
+    }
+    if (ev.type === 'response.cancel') emit({ type: 'response.done', response: { status: 'cancelled', output: [] } });
     return;
   }
   if (ev.type === 'response.create' && ev.response.tool_choice === 'required') {

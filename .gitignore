@@ -14,3 +14,11 @@ __pycache__/
 # local tools
 .claude/settings.local.json
 .DS_Store
+
+# Android shell build output
+android/build/
+android/app/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+*.apk

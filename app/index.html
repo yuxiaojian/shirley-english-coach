@@ -28,8 +28,13 @@
   }
   @media (min-width: 600px) { .phone { border-radius: 28px; height: 92vh; box-shadow: 0 0 0 10px #1f1f1f, 0 20px 60px rgba(0,0,0,.25); } }
 
+  [hidden] { display: none !important; }
+  #coach-ui { display: contents; }
+
   /* top indicator: two pages */
-  .tabs { display: flex; justify-content: center; gap: 28px; padding: 14px 0 6px; }
+  .tabs { position: relative; display: flex; justify-content: center; gap: 28px; padding: 14px 0 6px; }
+  .switch { all: unset; cursor: pointer; position: absolute; left: 14px; top: 8px; padding: 6px 8px; font-size: 12px; color: var(--ink-2); border-radius: 4px; }
+  .switch:focus-visible { outline: 2px solid var(--ink-3); }
   .tabs button { all: unset; cursor: pointer; padding: 6px 4px; }
   .tabs span { display: block; width: 44px; height: 3px; border-radius: 2px; background: var(--line); transition: background .2s; }
   .tabs button[aria-selected="true"]:first-child span { background: var(--green); }
@@ -45,15 +50,15 @@
   .empty-coach small { display: block; margin-top: 14px; font-family: var(--sans); font-size: 14px; color: var(--ink-3); }
   .turn { padding: 18px 0 22px; border-bottom: 1px solid var(--line); }
   .turn:last-child { border-bottom: 0; }
-  /* swipe a turn left to reveal Delete */
-  .turn { position: relative; overflow: hidden; }
+  /* swipe a row (a coach turn, a past Buddy chat) left to reveal Delete */
+  .swipe { position: relative; overflow: hidden; }
   .turn-inner { position: relative; z-index: 1; background: var(--paper); touch-action: pan-y; transition: transform .2s ease; }
-  .turn.dragging .turn-inner { transition: none; }
-  .turn.swiped .turn-inner { transform: translateX(-96px); }
-  .turn .del { all: unset; cursor: pointer; position: absolute; z-index: 0; top: 0; bottom: 0; right: 0; width: 96px;
+  .swipe.dragging .turn-inner { transition: none; }
+  .swipe.swiped .turn-inner { transform: translateX(-96px); }
+  .swipe .del { all: unset; cursor: pointer; position: absolute; z-index: 0; top: 0; bottom: 0; right: 0; width: 96px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     background: var(--red); color: #fff; font-size: 15px; font-weight: 600; }
-  .turn .del small { font-size: 11px; font-weight: 400; opacity: .9; }
+  .swipe .del small { font-size: 11px; font-weight: 400; opacity: .9; }
   .heard { display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; font-size: 17px; color: var(--ink); text-align: right; }
   .heard button { flex: none; }
   .label { margin: 16px 0 4px 26px; font-size: 13px; color: var(--ink-2); }
@@ -135,13 +140,79 @@
   .sheet .meta { margin-top: 14px; font-size: 12px; color: var(--ink-3); line-height: 1.5; }
   .linkish { all: unset; cursor: pointer; color: var(--red); font-size: 13px; }
 
-  .toast { position: absolute; left: 16px; right: 16px; bottom: 100px; background: #2b2722; color: #f3ede1; padding: 12px 14px; border-radius: 6px; font-size: 14px; display: none; }
+  /* profile picker */
+  .picker { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 24px; }
+  .picker h1 { margin: 0 0 10px; font-family: var(--serif); font-weight: 400; font-size: 28px; text-align: center; }
+  .picker h1 small { display: block; margin-top: 6px; font-family: var(--sans); font-size: 15px; color: var(--ink-2); }
+  .tile { all: unset; cursor: pointer; display: block; padding: 28px 24px; border: 1.5px solid var(--ink); border-radius: 14px; background: #fbf8f2; }
+  .tile.buddy { border-color: var(--green); background: rgba(47,125,91,.07); }
+  .tile b { display: block; font-family: var(--serif); font-weight: 400; font-size: 30px; }
+  .tile span { display: block; margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+  .tile .last { display: inline; margin: 0 0 0 8px; font-size: 12px; color: var(--ink-3); }
+  .tile:focus-visible { outline: 2px solid var(--ink-3); }
+
+  /* Buddy */
+  .buddy-ui { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .bhead { position: relative; display: flex; justify-content: center; align-items: center; padding: 14px 16px 8px; }
+  .bhead .bname { font-family: var(--serif); font-size: 22px; }
+  .bhead .past { all: unset; cursor: pointer; position: absolute; right: 14px; top: 10px; padding: 6px 8px; font-size: 14px; color: var(--ink-2); }
+  .bchat { flex: 1; overflow-y: auto; padding: 10px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .bempty { margin: auto 10px; text-align: center; font-family: var(--serif); font-size: 26px; line-height: 1.45; color: var(--ink-2); }
+  .bempty small { display: block; margin-top: 12px; font-family: var(--sans); font-size: 16px; color: var(--ink-3); }
+  .bub { max-width: 85%; padding: 12px 16px; border-radius: 18px; font-size: 20px; line-height: 1.4; white-space: pre-wrap; }
+  .bub.me { align-self: flex-end; background: var(--paper-2); border-bottom-right-radius: 6px; }
+  .bub.bot { align-self: flex-start; background: #fbf8f2; border: 1px solid var(--line); border-bottom-left-radius: 6px; font-family: var(--serif); }
+  .bub.wait { color: var(--ink-3); }
+  .bbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 14px 16px calc(22px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  .bbar .side { all: unset; cursor: pointer; justify-self: center; padding: 10px 12px; font-size: 15px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 22px; }
+  .talk { all: unset; cursor: pointer; width: 132px; height: 132px; border-radius: 50%; background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 19px; font-weight: 600; line-height: 1.2; box-shadow: 0 6px 18px rgba(47,125,91,.3); }
+  .talk.rec { background: var(--red); box-shadow: 0 0 0 10px rgba(181,82,59,.18); }
+  .talk.busy { opacity: .75; cursor: progress; }
+  .talk.speaking { background: #3b8f6a; box-shadow: 0 0 0 10px rgba(47,125,91,.15); }
+  .talk:focus-visible, .bbar .side:focus-visible, .bhead .past:focus-visible { outline: 3px solid var(--ink-3); }
+  .profile-buddy .toast { bottom: 190px; font-size: 16px; }
+  /* past chats (parent view) */
+  .panel { position: absolute; inset: 0; background: var(--paper); display: flex; flex-direction: column; z-index: 5; }
+  .panel-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .panel-head button { all: unset; cursor: pointer; padding: 6px 8px; font-size: 15px; color: var(--ink-2); }
+  .panel-head b { font-family: var(--serif); font-weight: 400; font-size: 20px; }
+  .panel-body { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
+  .pc-item { border-bottom: 1px solid var(--line); }
+  .pc-item .turn-inner { cursor: pointer; padding: 14px 4px; }
+  .pc-when { font-size: 13px; color: var(--ink-3); }
+  .pc-first { margin-top: 4px; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pc-view { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; }
+  .pc-view .bub { font-size: 17px; }
+  .pc-none { margin-top: 30%; text-align: center; color: var(--ink-2); font-size: 17px; }
+
+  /* backup / restore confirm */
+  .confirm { position: absolute; inset: 0; z-index: 10; background: rgba(36,33,28,.35); display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .confirm-box { background: var(--paper); border-radius: 10px; padding: 20px; max-width: 340px; font-size: 15px; line-height: 1.55; }
+  .confirm-box .acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  .confirm-box button { all: unset; cursor: pointer; padding: 8px 14px; border: 1px solid var(--line); border-radius: 4px; }
+  .confirm-box .ok { border-color: var(--red); color: var(--red); }
+  .profile-buddy .coach-only, .profile-coach .buddy-only { display: none; }
+  .row input[type=text] { font: 15px var(--sans); padding: 4px 6px; width: 150px; background: #fbf8f2; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); }
+  .sheet .linkrow { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+  .sheet .linkrow .linkish { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+
+  .toast { position: absolute; z-index: 20; left: 16px; right: 16px; bottom: 100px; background: #2b2722; color: #f3ede1; padding: 12px 14px; border-radius: 6px; font-size: 14px; display: none; }
   .toast.show { display: block; }
 </style>
 </head>
 <body>
 <div class="phone" id="phone">
+  <div class="picker" id="picker" hidden>
+    <h1>谁在用？<small>Who's using Shirley?</small></h1>
+    <button class="tile" id="pick-coach" data-p="coach"><b class="tname"></b>
+      <span>翻译 · 提问 · 复习<br>Translate · Ask · Review</span></button>
+    <button class="tile buddy" id="pick-buddy" data-p="buddy"><b class="tname"></b>
+      <span>Talk, stories and riddles in English</span></button>
+  </div>
+
+  <div id="coach-ui" hidden>
   <nav class="tabs" role="tablist" aria-label="Pages">
+    <button class="switch" id="btn-switch" aria-label="Switch profile">⇄ 切换</button>
     <button role="tab" aria-selected="true" aria-label="Coach" id="tab-coach"><span></span></button>
     <button role="tab" aria-selected="false" aria-label="Review" id="tab-review"><span></span></button>
   </nav>
@@ -182,22 +253,54 @@
       Settings
     </button>
   </div>
+  </div>
+
+  <div class="buddy-ui" id="buddy-ui" hidden>
+    <header class="bhead">
+      <button class="switch" id="b-switch" aria-label="Switch profile">⇄ Switch</button>
+      <span class="bname" id="b-name">Buddy</span>
+      <button class="past" id="b-past">Past chats</button>
+    </header>
+    <div class="bchat" id="bchat" aria-live="polite"></div>
+    <div class="level" id="b-level"></div>
+    <div class="bbar">
+      <button class="side" id="b-new">New chat</button>
+      <button class="talk" id="b-talk" aria-label="Talk to Buddy"><span id="b-talk-lbl">Tap to talk</span></button>
+      <button class="side" id="b-settings">Settings</button>
+    </div>
+  </div>
+
+  <div class="panel" id="b-panel" role="dialog" aria-label="Past chats" hidden>
+    <div class="panel-head"><button id="b-panel-back">‹ Back</button><b id="b-panel-title">Past chats</b></div>
+    <div class="panel-body" id="b-panel-body"></div>
+  </div>
 
   <div class="sheet" id="sheet" role="dialog" aria-label="Settings">
     <div class="sheet-inner">
       <h3>Settings</h3>
-      <div class="row"><label for="s-tip">提示语言 Tip language</label>
+      <div class="row"><label for="s-name" id="s-name-lbl">名字 Name</label><input id="s-name" type="text" maxlength="30" autocomplete="off"></div>
+      <div class="row coach-only"><label for="s-tip">提示语言 Tip language</label>
         <select id="s-tip"><option value="zh">中文</option><option value="en">English</option></select></div>
-      <div class="row"><label for="s-voice">Shirley's voice</label><select id="s-voice"></select></div>
-      <div class="row"><label for="s-slow">慢速 Slow and clear</label><input id="s-slow" type="checkbox"></div>
-      <div class="row"><label for="s-limit">每日新增上限 New cards per day</label><input id="s-limit" type="number" min="1" max="30"></div>
-      <div class="row"><label for="s-engine">提问引擎 Ask engine</label>
+      <div class="row"><label for="s-voice" id="s-voice-lbl">Shirley's voice</label><select id="s-voice"></select></div>
+      <div class="row coach-only"><label for="s-slow">慢速 Slow and clear</label><input id="s-slow" type="checkbox"></div>
+      <div class="row coach-only"><label for="s-limit">每日新增上限 New cards per day</label><input id="s-limit" type="number" min="1" max="30"></div>
+      <div class="row coach-only"><label for="s-engine">提问引擎 Ask engine</label>
         <select id="s-engine"><option value="rt">Realtime</option><option value="rt-mini">Realtime mini (cheaper)</option><option value="classic">Classic</option></select></div>
-      <div class="row"><label for="s-timing">Show timings and cost (testing)</label><input id="s-timing" type="checkbox"></div>
+      <div class="row coach-only"><label for="s-timing">Show timings and cost (testing)</label><input id="s-timing" type="checkbox"></div>
+      <div class="linkrow">
+        <button class="linkish" id="s-backup">备份 · Back up</button>
+        <button class="linkish" id="s-restore">恢复 · Restore</button>
+        <input id="s-restore-file" type="file" accept=".json,application/json" hidden>
+      </div>
       <button class="done" id="s-done">Done</button>
       <div class="meta" id="s-meta"></div>
-      <div class="meta"><button class="linkish" id="s-clear">Clear conversation</button></div>
+      <div class="meta coach-only"><button class="linkish" id="s-clear">Clear conversation</button></div>
     </div>
+  </div>
+
+  <div class="confirm" id="confirm" role="alertdialog" aria-labelledby="confirm-msg" hidden>
+    <div class="confirm-box"><div id="confirm-msg"></div>
+      <div class="acts"><button id="confirm-no">取消 · Cancel</button><button class="ok" id="confirm-yes">恢复 · Restore</button></div></div>
   </div>
 
   <div class="toast" id="toast" role="status"></div>
@@ -210,12 +313,47 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   // ---------- storage (wrapped: storage can be unavailable) ----------
-  const store = {
-    get(k, d) { try { const v = localStorage.getItem('shirley.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('shirley.' + k, JSON.stringify(v)); } catch {} },
+  // Two profiles share the phone. Device-wide keys: shirley.<k> (token, profile, lastProfile, names, migrated).
+  // Each profile's data: shirley.p.<profile>.<k> (Coach: settings, history, cards, meta, costlog;
+  // Buddy: settings, chats, current, costlog). IndexedDB clip ids are "<profile>/<turn id>:me|shirley".
+  const PROFILES = ['coach', 'buddy'];
+  const DEFAULT_NAMES = { coach: 'Coach · 练英语', buddy: 'Buddy' };
+  let P = null;   // the active profile: 'coach' | 'buddy' | null (the picker)
+  const rawGet = (key, d) => { try { const v = localStorage.getItem(key); return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const rawSet = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; } };
+  const dev = {   // device-wide
+    get(k, d) { return rawGet('shirley.' + k, d); },
+    set(k, v) { return rawSet('shirley.' + k, v); },
+    del(k) { try { localStorage.removeItem('shirley.' + k); } catch {} },
   };
+  const store = {   // the active profile's data
+    get(k, d) { return rawGet(`shirley.p.${P}.${k}`, d); },
+    set(k, v) { return P ? rawSet(`shirley.p.${P}.${k}`, v) : false; },
+  };
+  const bstore = {   // Buddy's data, whatever is on screen (a late transcript still lands in Buddy's chat)
+    get(k, d) { return rawGet('shirley.p.buddy.' + k, d); },
+    set(k, v) { return rawSet('shirley.p.buddy.' + k, v); },
+  };
+  // Before profiles, Coach's data lived under shirley.<k>. Move it into Coach once, copying before deleting, so
+  // nothing is lost if storage is full (the old key stays and the move is retried on the next start).
+  const OLD_KEYS = ['settings', 'history', 'cards', 'meta', 'costlog'];
+  function migrateLocal() {
+    if (dev.get('migrated', 0)) return false;
+    let moved = false, ok = true;
+    for (const k of OLD_KEYS) {
+      try {
+        const v = localStorage.getItem('shirley.' + k); if (v == null) continue;
+        if (localStorage.getItem('shirley.p.coach.' + k) == null) localStorage.setItem('shirley.p.coach.' + k, v);
+        localStorage.removeItem('shirley.' + k); moved = true;
+      } catch { ok = false; }
+    }
+    if (ok) dev.set('migrated', 1);
+    return moved;
+  }
+  const profileName = (p) => (dev.get('names', {})[p] || DEFAULT_NAMES[p]);
   // askEngine: 'rt' (Realtime), 'rt-mini' (Realtime mini) or 'classic' (transcribe → chat → speech)
-  const settings = Object.assign({ tip: 'zh', voice: 'coral', slow: false, limit: 5, timing: true, askEngine: 'rt' }, store.get('settings', {}));
+  const COACH_DEFAULTS = { tip: 'zh', voice: 'coral', slow: false, limit: 5, timing: true, askEngine: 'rt' };
+  let settings = Object.assign({}, COACH_DEFAULTS);   // Coach's settings (loaded in loadCoach)
   let CFG = { rt_models: [], rt_available: false };
   const saveSettings = () => store.set('settings', settings);
 
@@ -235,7 +373,7 @@
   const NO_TOKEN_MSG = '需要设备密钥，请联系管理员设置。 · This device isn\u2019t set up yet. Ask whoever set it up for you.';
   async function api(path, opts = {}) {
     const headers = Object.assign({}, opts.headers);
-    const token = store.get('token', '');
+    const token = dev.get('token', '');
     if (token) headers['X-Shirley-Token'] = token;
     const r = await fetch(path, Object.assign({}, opts, { headers }));
     if (r.status === 401) { noToken = true; toast(NO_TOKEN_MSG); throw new Error(NO_TOKEN_MSG); }
@@ -281,7 +419,7 @@
     return opts.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
   }
   // Returns a controller {stop()} and resolves onDone(blob) when finished.
-  async function record(onDone, { maxMs = 30000, silenceMs = 1500 } = {}) {
+  async function record(onDone, { maxMs = 30000, silenceMs = 1500, level = 'level' } = {}) {
     const s = await getMic();
     const mime = pickMime();
     const rec = new MediaRecorder(s, mime ? { mimeType: mime } : undefined);
@@ -298,24 +436,27 @@
       an.getFloatTimeDomainData(buf);
       let sum = 0; for (const v of buf) sum += v * v;
       const rms = Math.sqrt(sum / buf.length);
-      $('level').style.width = Math.min(100, rms * 600) + '%';
+      $(level).style.width = Math.min(100, rms * 600) + '%';
       const now = performance.now();
       if (rms > 0.02) { heardVoice = true; lastLoud = now; }
       if ((heardVoice && now - lastLoud > silenceMs) || now - started > maxMs) return ctl.stop();
       requestAnimationFrame(tick);
     };
+    let aborted = false;
     rec.onstop = () => {
-      src.disconnect(); $('level').style.width = '0';
+      src.disconnect(); $(level).style.width = '0';
+      if (aborted) return;
       const blob = new Blob(chunks, { type: (rec.mimeType || mime || 'audio/webm') });
       onDone(heardVoice ? blob : null);
     };
-    const ctl = { stop() { if (!stopped) { stopped = true; rec.state !== 'inactive' && rec.stop(); } } };
+    const ctl = { stop() { if (!stopped) { stopped = true; rec.state !== 'inactive' && rec.stop(); } },
+                  abort() { aborted = true; this.stop(); } };   // stop without a turn (switching profile)
     rec.start(); requestAnimationFrame(tick);
     return ctl;
   }
 
   // ---------- coach turns ----------
-  const history = store.get('history', []);   // [{heard, english, tip, mode, ...}]
+  let history = [];   // [{heard, english, tip, mode, ...}], loaded per profile in loadCoach()
   let busy = false, recCtl = null, activeBtn = null;
   const SPEAK_BTNS = { translate: 'btn-translate', ask: 'btn-ask' };
   const SUBS = { translate: '只说英文怎么讲', ask: '英文 + 回答' };
@@ -348,7 +489,7 @@
   function renderTurn(t, { live = false, ownAudioUrl = null } = {}) {
     $('empty-coach').style.display = 'none';
     const el = document.createElement('article');
-    el.className = 'turn';
+    el.className = 'turn swipe';
     const heardPlay = ownAudioUrl || t.clip ? `<button class="play ghost" aria-label="Play my recording">▷</button>` : '';
     const label = t.mode === 'polish' ? 'More natural' : 'In English';
     const natural = t.mode === 'natural' ? `<div class="natural-badge">✓ Sounds natural</div>` : `<div class="label">${label}</div>`;
@@ -371,18 +512,18 @@
     const sb = el.querySelector('.sayit-btn');
     if (sb) sb.onclick = (e) => { e.stopPropagation(); sayIt(t.english, sb, el.querySelector('.sayit-result')); };
     el.addEventListener('click', () => { if (el.classList.contains('old')) { collapseOld(); el.classList.remove('old'); } });
-    enableSwipe(el, t);
+    enableSwipe(el, () => deleteTurn(el, t));
     $('stream').appendChild(el);
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return el;
   }
 
-  // ---------- swipe left to delete a turn (from the screen, the history and its clips on the phone) ----------
+  // ---------- swipe left to delete a row (a coach turn, a past Buddy chat) ----------
   const SWIPE_OPEN = 96;
   function closeSwipes(except) {
-    document.querySelectorAll('#stream .turn.swiped').forEach((x) => { if (x !== except) x.classList.remove('swiped'); });
+    document.querySelectorAll('.swipe.swiped').forEach((x) => { if (x !== except) x.classList.remove('swiped'); });
   }
-  function enableSwipe(el, t) {
+  function enableSwipe(el, onDelete) {
     const inner = el.querySelector('.turn-inner');
     let x0 = null, y0 = 0, dx = 0, horiz = false, moved = false;
     inner.addEventListener('pointerdown', (e) => {
@@ -414,7 +555,7 @@
       if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; return; }   // the click that ends a swipe
       if (el.classList.contains('swiped')) { e.stopPropagation(); e.preventDefault(); el.classList.remove('swiped'); }
     }, true);
-    el.querySelector('.del').onclick = (e) => { e.stopPropagation(); deleteTurn(el, t); };
+    el.querySelector('.del').onclick = (e) => { e.stopPropagation(); onDelete(); };
   }
   function deleteTurn(el, t) {
     const i = history.indexOf(t);
@@ -424,7 +565,7 @@
     if (!document.querySelector('#stream .turn')) $('empty-coach').style.display = '';
     toast('已删除 · Deleted.', 2500);
   }
-  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.turn.swiped')) closeSwipes(); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.swipe.swiped')) closeSwipes(); });
 
   // which: 'translate' (English only) or 'ask' (English + Shirley's answer)
   async function sendTurn(body, contentType, ownAudioUrl, which) {
@@ -483,9 +624,25 @@
 
   // ---------- phone storage: clips in IndexedDB, the cost/timing log in localStorage ----------
   // Direct mode keeps her recording and Shirley's spoken answer for each turn on the phone (never on a server).
-  // Ids are `<turn id>:me` and `<turn id>:shirley`. The oldest clips are dropped above CLIP_CAP_BYTES.
+  // Ids are `<profile>/<turn id>:me` and `<profile>/<turn id>:shirley` (callers pass `<turn id>:…`; the active
+  // profile is added here). The oldest clips are dropped above CLIP_CAP_BYTES. Buddy keeps no audio.
   const CLIP_CAP_BYTES = 60 * 1024 * 1024;
   const idbReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  // Clips saved before profiles have ids without "<profile>/": they all belong to Coach. Renamed once, in one transaction.
+  async function migrateClips(db) {
+    const keys = await idbReq(db.transaction('clips').objectStore('clips').getAllKeys());
+    const old = keys.filter((k) => !String(k).includes('/'));
+    if (!old.length) return;
+    await new Promise((res) => {
+      const tx = db.transaction('clips', 'readwrite'), os = tx.objectStore('clips');
+      for (const k of old) {
+        const g = os.get(k);
+        g.onsuccess = () => { if (g.result) { os.put(Object.assign({}, g.result, { id: 'coach/' + k, profile: 'coach' })); os.delete(k); } };
+      }
+      tx.oncomplete = res; tx.onerror = tx.onabort = res;   // on failure the old ids stay and it's retried next time
+    });
+  }
+  const clipKey = (id, prof) => `${prof || P}/${id}`;
   const clips = {
     db: null,
     open() {
@@ -493,22 +650,37 @@
         const r = indexedDB.open('shirley', 1);
         r.onupgradeneeded = () => r.result.createObjectStore('clips', { keyPath: 'id' });
         r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-      }).catch(() => null);   // no IndexedDB: replays just aren't kept
+      }).then(async (db) => { try { await migrateClips(db); } catch {} return db; })
+        .catch(() => null);   // no IndexedDB: replays just aren't kept
       return this.db;
     },
-    async put(id, blob, meta = {}) {
+    async put(id, blob, meta = {}, prof) {
       const db = await this.open(); if (!db || !blob || !blob.size) return;
-      await idbReq(db.transaction('clips', 'readwrite').objectStore('clips').put(Object.assign({ id, blob, size: blob.size, ts: Date.now() }, meta)));
+      const profile = prof || P;
+      await idbReq(db.transaction('clips', 'readwrite').objectStore('clips').put(
+        Object.assign({ id: clipKey(id, profile), blob, size: blob.size, ts: Date.now(), profile }, meta)));
       await this.trim(db);
     },
     async get(id) {
       const db = await this.open(); if (!db || !id) return null;
-      try { return await idbReq(db.transaction('clips').objectStore('clips').get(id)); } catch { return null; }
+      try { return await idbReq(db.transaction('clips').objectStore('clips').get(clipKey(id))); } catch { return null; }
     },
     async del(turnId) {   // a turn's two clips: hers and Shirley's
       const db = await this.open(); if (!db || !turnId) return;
       const os = db.transaction('clips', 'readwrite').objectStore('clips');
-      os.delete(turnId + ':me'); os.delete(turnId + ':shirley');
+      os.delete(clipKey(turnId + ':me')); os.delete(clipKey(turnId + ':shirley'));
+    },
+    async all() {   // every clip on the phone, all profiles (for Backup)
+      const db = await this.open(); if (!db) return [];
+      return idbReq(db.transaction('clips').objectStore('clips').getAll());
+    },
+    async replaceAll(records) {   // Restore: drop every clip, then write the backup's
+      const db = await this.open(); if (!db) return;
+      await new Promise((res, rej) => {
+        const tx = db.transaction('clips', 'readwrite'), os = tx.objectStore('clips');
+        os.clear(); for (const r of records) os.put(r);
+        tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('aborted'));
+      });
     },
     async trim(db) {
       const all = (await idbReq(db.transaction('clips').objectStore('clips').getAll())).sort((a, b) => a.ts - b.ts);
@@ -523,8 +695,9 @@
     const a = play(URL.createObjectURL(c.blob));
     if (settings.slow && !c.slow) a.playbackRate = 0.85;   // recorded at normal pace, replayed slow
   }
-  function logCost(entry) {   // direct mode: the cost and timing log stays on the phone
-    const log = store.get('costlog', []); log.push(entry); store.set('costlog', log.slice(-300));
+  function logCost(entry, prof) {   // the cost and timing log stays on the phone, per profile
+    const key = `shirley.p.${prof || P}.costlog`;
+    const log = rawGet(key, []); log.push(entry); rawSet(key, log.slice(-300));
   }
   function rtCost(model, u) {
     const [pin, pout] = (CFG.rt_prices || {})[model] || [0, 0];
@@ -540,15 +713,23 @@
   // One coach turn: tap → mic opens → tap again (or a pause) → audio committed → the model must call show_card →
   // the card appears → the model is asked to read the card aloud. Tapping again at any point interrupts Shirley.
   // Each kind keeps its own session for follow-ups; sessions close after a few idle minutes.
-  const conns = {};   // 'translate' | 'ask' | 'sayit' -> { pc, dc, track, audio, remote, key, ... }
+  const conns = {};   // 'translate' | 'ask' | 'sayit' | 'buddy' -> { pc, dc, track, audio, remote, key, ... }
   const rt = { turn: null };
   const RT_IDLE_MS = 3 * 60e3;
+  const BUDDY_IDLE_MS = 10 * 60e3;          // Buddy keeps one session for the whole chat, closed after 10 idle minutes
+  const BUDDY_MAX_AGE_MS = 55 * 60e3;       // and renewed before OpenAI's session limit (60 min, as of 2026-11)
   let sayCtl = null, shirleyRec = null;
   const direct = () => !!CFG.direct;
   const connError = '暂时连不上，请稍后再试。 · Couldn’t reach Shirley’s voice service. Try again soon.';
 
   const rtModel = () => (settings.askEngine === 'rt-mini' ? (CFG.rt_models[1] || CFG.rt_models[0]) : CFG.rt_models[0]);
-  const connKey = (kind) => (kind === 'sayit' ? 'sayit' : [kind, settings.tip, settings.voice, settings.slow, rtModel()].join('|'));
+  const buddyModel = () => CFG.buddy_model || CFG.rt_models[1] || CFG.rt_models[0];
+  const connKey = (kind) => (kind === 'sayit' ? 'sayit' : kind === 'buddy' ? ['buddy', bud.settings.voice, buddyModel()].join('|')
+    : [kind, settings.tip, settings.voice, settings.slow, rtModel()].join('|'));
+  // What the page may choose for a session; the server builds the rest. Buddy: its own voice and model.
+  const sessionParams = (kind) => (kind === 'buddy'
+    ? { kind, tip: 'en', voice: bud.settings.voice, slow: '0', model: buddyModel() }
+    : { kind, tip: settings.tip, voice: settings.voice, slow: settings.slow ? '1' : '0', model: rtModel() });
   function rtSend(c, ev) { if (c && c.dc && c.dc.readyState === 'open') c.dc.send(JSON.stringify(ev)); }
   function rtClose(kind) {
     if (!kind) { Object.keys(conns).forEach(rtClose); return; }
@@ -573,18 +754,22 @@
     stopShirleyRec();
   }
   setInterval(() => {
-    for (const [k, c] of Object.entries(conns))
-      if (!c.connecting && !rt.turn && !recCtl && !sayCtl && Date.now() - c.lastUse > RT_IDLE_MS) rtClose(k);
+    for (const [k, c] of Object.entries(conns)) {
+      if (c.connecting) continue;
+      if (k === 'buddy' ? (bud.state === 'idle' && Date.now() - c.lastUse > BUDDY_IDLE_MS)
+                        : (!rt.turn && !recCtl && !sayCtl && Date.now() - c.lastUse > RT_IDLE_MS)) rtClose(k);
+    }
   }, 30000);
 
-  async function rtRelaySdp(sdp) {   // laptop: the server mints the secret and relays the SDP
-    const q = `tip=${settings.tip}&voice=${encodeURIComponent(settings.voice)}&slow=${settings.slow ? 1 : 0}&model=${encodeURIComponent(rtModel())}`;
+  async function rtRelaySdp(kind, sdp) {   // laptop: the server mints the secret and relays the SDP (Ask or Buddy)
+    const q = kind === 'buddy' ? new URLSearchParams(sessionParams('buddy'))
+      : `tip=${settings.tip}&voice=${encodeURIComponent(settings.voice)}&slow=${settings.slow ? 1 : 0}&model=${encodeURIComponent(rtModel())}`;
     const r = await api('/api/realtime/connect?' + q, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: sdp });
     if (!r.ok) { let m = 'Realtime connection failed'; try { m = (await r.json()).error || m; } catch {} throw new Error(m); }
     return r.text();
   }
   async function rtDirectSdp(kind, sdp) {   // direct: a client secret from the server, then the SDP straight to OpenAI
-    const q = new URLSearchParams({ kind, tip: settings.tip, voice: settings.voice, slow: settings.slow ? '1' : '0', model: rtModel() });
+    const q = new URLSearchParams(sessionParams(kind));
     const r = await api('/api/session?' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     let j = {}; try { j = await r.json(); } catch {}
     if (!r.ok || !j.value || !j.calls_url) throw new Error(j.error || connError);
@@ -600,7 +785,7 @@
     if (c && c.key === key && c.connecting) return c.connecting;
     if (c && c.key === key && c.dc && c.dc.readyState === 'open') return;
     rtClose(kind);
-    c = conns[kind] = { kind, key, lastUse: Date.now(), speaking: false, inResponse: false };
+    c = conns[kind] = { kind, key, lastUse: Date.now(), born: Date.now(), speaking: false, inResponse: false };
     c.connecting = (async () => {
       const mic = await getMic();
       const pc = new RTCPeerConnection(); c.pc = pc;
@@ -612,7 +797,7 @@
       const dc = pc.createDataChannel('oai-events'); c.dc = dc;
       dc.addEventListener('message', (e) => { try { rtEvent(c, JSON.parse(e.data)); } catch (err) { console.warn(err); } });
       const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
-      const answer = direct() ? await rtDirectSdp(kind, offer.sdp) : await rtRelaySdp(offer.sdp);
+      const answer = direct() ? await rtDirectSdp(kind, offer.sdp) : await rtRelaySdp(kind, offer.sdp);
       await pc.setRemoteDescription({ type: 'answer', sdp: answer });
       await new Promise((res, rej) => {
         if (dc.readyState === 'open') return res();
@@ -641,7 +826,7 @@
     const wait = document.createElement('div'); wait.className = 'thinking'; wait.textContent = 'Shirley is thinking';
     $('stream').appendChild(wait); $('empty-coach').style.display = 'none';
     const conn = conns[kind]; conn.lastUse = Date.now();
-    rt.turn = Object.assign({ kind, conn, id: String(Date.now()), t0: performance.now(), wait, usage: {}, timings: {},
+    rt.turn = Object.assign({ kind, conn, id: String(Date.now()), profile: P, t0: performance.now(), wait, usage: {}, timings: {},
                               handled: new Set(), card: null, view: null, el: null },
       extra, { timer: setTimeout(() => rtFail('Shirley took too long — try again.'), 20000) });
   }
@@ -687,6 +872,7 @@
   }
 
   function rtEvent(c, ev) {
+    if (c.kind === 'buddy') return buddyEvent(c, ev);
     const T = rt.turn && rt.turn.conn === c ? rt.turn : null;
     switch (ev.type) {
       case 'response.created': c.inResponse = true; break;
@@ -717,7 +903,7 @@
     const chunks = [];
     r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     r.onstop = () => clips.put(T.id + ':shirley', new Blob(chunks, { type: r.mimeType || 'audio/webm' }),
-                                { slow: settings.slow, kind: T.kind }).catch(() => {});
+                                { slow: settings.slow, kind: T.kind }, T.profile).catch(() => {});
     r.start(); shirleyRec = r;
   }
 
@@ -804,10 +990,10 @@
     rt.turn = null; clearTimeout(T.timer);
     const model = rtModel();
     if (direct()) {
-      if (T.blob) clips.put(T.id + ':me', T.blob, { kind: T.kind }).catch(() => {});
+      if (T.blob) clips.put(T.id + ':me', T.blob, { kind: T.kind }, T.profile).catch(() => {});
       const cost = rtCost(model, T.usage);
-      logCost({ ts: new Date().toISOString(), kind: T.kind, model, timings: T.timings, usage: T.usage, cost });
-      if (T.view) { T.view.cost = cost; updateTiming(T.el, T.view); store.set('history', history.slice(-50)); }
+      logCost({ ts: new Date().toISOString(), kind: T.kind, model, timings: T.timings, usage: T.usage, cost }, T.profile);
+      if (T.view && P === T.profile) { T.view.cost = cost; updateTiming(T.el, T.view); store.set('history', history.slice(-50)); }
       return;
     }
     (async () => {
@@ -823,7 +1009,7 @@
           body: JSON.stringify({ engine: 'realtime', model, ...(T.card || {}), reply: T.view && T.view.reply,
                                  timings: T.timings, usage: T.usage, recording }) });
         const j = await r.json();
-        if (T.view) { T.view.cost = j.audio_cost_usd; updateTiming(T.el, T.view); store.set('history', history.slice(-50)); }
+        if (T.view && P === T.profile) { T.view.cost = j.audio_cost_usd; updateTiming(T.el, T.view); store.set('history', history.slice(-50)); }
       } catch {}
     })();
   }
@@ -932,8 +1118,8 @@
   // ---------- review (simple spaced repetition, FSRS comes later) ----------
   const DAY = 864e5;
   const today = () => new Date().toLocaleDateString('en-CA');
-  let cards = store.get('cards', []);
-  let meta = store.get('meta', { day: today(), added: 0, reviewed: 0 });
+  let cards = [];
+  let meta = { day: today(), added: 0, reviewed: 0 };
   const saveCards = () => { store.set('cards', cards); store.set('meta', meta); };
   function rollDay() {
     if (meta.day !== today()) meta = { day: today(), added: 0, reviewed: 0 };
@@ -997,13 +1183,22 @@
   $('tab-coach').onclick = () => showPage('coach');
   $('tab-review').onclick = () => showPage('review');
   let touchX = null;
-  $('pages').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  // a swipe that starts on a Coach card belongs to the card (swipe-to-delete), not to the page switch
+  $('pages').addEventListener('touchstart', (e) => {
+    touchX = e.target.closest('#stream .turn') ? null : e.touches[0].clientX;
+  }, { passive: true });
   $('pages').addEventListener('touchend', (e) => {
     if (touchX == null) return; const dx = e.changedTouches[0].clientX - touchX; touchX = null;
     if (dx < -60) showPage('review'); if (dx > 60) showPage('coach');
   });
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (!$('confirm').hidden) return;
+    if (P === 'buddy') {
+      if (e.code === 'Space' && !$('sheet').classList.contains('open') && $('b-panel').hidden) { e.preventDefault(); buddyTap(); }
+      return;
+    }
+    if (P !== 'coach') return;
     if (e.key === 'ArrowRight') showPage('review');
     if (e.key === 'ArrowLeft') showPage('coach');
     if ($('sheet').classList.contains('open')) return;
@@ -1011,41 +1206,431 @@
     if (e.key === 'a' || e.key === 'A') { e.preventDefault(); startSpeaking(recCtl ? activeBtn : 'ask'); }
   });
 
-  // ---------- settings ----------
+  // ---------- small DOM helper (text only, never HTML) ----------
+  const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // ---------- Buddy: an English voice chat for a 10-year-old (the Buddy profile) ----------
+  // One Realtime session per chat (kind 'buddy'), kept open so Buddy remembers the conversation. Tap to talk, tap
+  // again (or pause) to finish; a tap while Buddy is thinking or speaking interrupts him. His words come from the
+  // session's input transcription; Buddy's from the audio transcript. Only the text is kept, on the phone.
+  const bud = { settings: { voice: 'shimmer' }, chats: [], chat: null, state: 'idle', pending: null, rec: null, timer: null };
+  const BUDDY_LABELS = { idle: ['Tap to talk'], connecting: ['Connecting…'], rec: ['Listening…', 'tap when done'],
+                         thinking: ['Thinking…'], speaking: ['Tap to talk'] };
+  const newChat = () => ({ id: String(Date.now()), started: Date.now(), updated: Date.now(), msgs: [] });
+  const plainChat = (ch) => ({ id: ch.id, started: ch.started, updated: ch.updated,
+                               msgs: ch.msgs.filter((m) => m.text).map(({ who, text, ts }) => ({ who, text, ts })) });
+
+  function loadBuddy() {
+    bud.settings = Object.assign({ voice: CFG.buddy_voice || 'shimmer' }, bstore.get('settings', {}));
+    bud.chats = bstore.get('chats', []);
+    const cur = bstore.get('current', '');
+    bud.chat = bud.chats.find((c) => c.id === cur) || newChat();
+    $('b-name').textContent = profileName('buddy');
+    renderBuddyChat(); setBuddyState('idle');
+  }
+  function saveBuddy() {   // transcripts only, on the phone
+    const ch = bud.chat;
+    if (ch) ch.updated = Date.now();
+    if (ch && ch.msgs.some((m) => m.text) && !bud.chats.includes(ch)) bud.chats.push(ch);
+    bud.chats = bud.chats.slice(-200);
+    bstore.set('chats', bud.chats.map(plainChat).filter((c) => c.msgs.length));
+    bstore.set('current', ch ? ch.id : '');
+  }
+  function setBuddyState(state) {
+    bud.state = state;
+    const b = $('b-talk'), [main, sub] = BUDDY_LABELS[state], lbl = $('b-talk-lbl');
+    b.classList.toggle('rec', state === 'rec');
+    b.classList.toggle('busy', state === 'connecting' || state === 'thinking');
+    b.classList.toggle('speaking', state === 'speaking');
+    lbl.textContent = main;
+    if (sub) { lbl.appendChild(document.createElement('br')); lbl.appendChild(h('small', '', sub)); }
+  }
+  function bubble(m, parent) {
+    const el = h('div', 'bub ' + (m.who === 'me' ? 'me' : 'bot') + (m.text ? '' : ' wait'), m.text || '…');
+    parent.appendChild(el);
+    return el;
+  }
+  function renderBuddyChat() {
+    const box = $('bchat'); box.replaceChildren();
+    if (!bud.chat.msgs.length) {
+      const e = h('div', 'bempty', 'Hi! I’m Buddy.');
+      e.appendChild(h('small', '', 'Tap the green button and ask me anything, or say “Tell me a riddle!”'));
+      box.appendChild(e);
+      return;
+    }
+    for (const m of bud.chat.msgs) m.el = bubble(m, box);
+    box.scrollTop = box.scrollHeight;
+  }
+  function addMsg(who, text = '') {
+    if (!bud.chat.msgs.length) $('bchat').replaceChildren();
+    const m = { who, text, ts: Date.now() };
+    bud.chat.msgs.push(m); m.el = bubble(m, $('bchat'));
+    $('bchat').scrollTop = $('bchat').scrollHeight;
+    return m;
+  }
+  function setMsg(m, text) {
+    if (!m) return;
+    m.text = text;
+    if (m.el) { m.el.textContent = text || '…'; m.el.classList.toggle('wait', !text); }
+    $('bchat').scrollTop = $('bchat').scrollHeight;
+  }
+
+  // Connect (or reuse) Buddy's session. After a reconnect within the same chat (idle, or the session got old), the
+  // last lines are sent back as text items so Buddy still knows what you were talking about.
+  async function buddyConnect() {
+    const c0 = conns.buddy;
+    if (c0 && c0.born && Date.now() - c0.born > BUDDY_MAX_AGE_MS) rtClose('buddy');
+    await rtConnect('buddy');
+    const c = conns.buddy;
+    if (c.chatId !== bud.chat.id) {
+      c.chatId = bud.chat.id;
+      for (const m of bud.chat.msgs.filter((x) => x.text).slice(-12))
+        rtSend(c, { type: 'conversation.item.create', item: { type: 'message', role: m.who === 'me' ? 'user' : 'assistant',
+          content: [{ type: m.who === 'me' ? 'input_text' : 'output_text', text: m.text }] } });
+    }
+    c.lastUse = Date.now();
+    return c;
+  }
+  function buddyInterrupt() {
+    const c = conns.buddy;
+    if (c) {
+      if (c.inResponse) rtSend(c, { type: 'response.cancel' });
+      if (c.speaking) rtSend(c, { type: 'output_audio_buffer.clear' });
+      c.speaking = false;
+    }
+    if (bud.pending) buddyTurnDone();
+  }
+  function buddyTurnDone() {   // a turn ended (answered, interrupted or failed): drop an empty Buddy bubble, save
+    const T = bud.pending; bud.pending = null; clearTimeout(bud.timer);
+    if (T && T.bot && !T.bot.text) {
+      if (T.bot.el) T.bot.el.remove();
+      const i = bud.chat.msgs.indexOf(T.bot); if (i >= 0) bud.chat.msgs.splice(i, 1);
+    }
+    saveBuddy();
+  }
+  async function buddyTap() {
+    if (noToken) { toast(NO_TOKEN_MSG); return; }
+    if (bud.state === 'connecting') return;
+    if (bud.state === 'rec') { if (bud.rec) bud.rec.stop(); return; }
+    if (current) current.pause();
+    buddyInterrupt();
+    if (!direct() && !CFG.rt_available) { setBuddyState('idle'); toast('Buddy can’t talk right now (no voice service on this server).'); return; }
+    let c;
+    setBuddyState('connecting');
+    try { c = await buddyConnect(); } catch { setBuddyState('idle'); toast('I can’t connect right now. Try again in a moment.'); return; }
+    if (P !== 'buddy') return;
+    rtSend(c, { type: 'input_audio_buffer.clear' });
+    c.track.enabled = true;
+    setBuddyState('rec');
+    try {
+      bud.rec = await record((blob) => {
+        bud.rec = null;
+        if (!blob) {
+          c.track.enabled = false; rtSend(c, { type: 'input_audio_buffer.clear' });
+          setBuddyState('idle'); toast('I didn’t hear anything. Tap and try again!', 3000); return;
+        }
+        // The local recording is only used for the level meter and pause detection; it isn't kept.
+        const T = bud.pending = { me: addMsg('me'), bot: addMsg('bot'), conn: c };
+        setBuddyState('thinking');
+        bud.timer = setTimeout(() => { if (bud.pending === T) { buddyTurnDone(); setBuddyState('idle'); toast('Hmm, that took too long. Try again!'); } }, 25000);
+        setTimeout(() => {   // let the last ~250 ms of audio arrive over WebRTC before committing
+          if (c.track) c.track.enabled = false;
+          rtSend(c, { type: 'input_audio_buffer.commit' });
+          rtSend(c, { type: 'response.create' });
+        }, 250);
+      }, { maxMs: 30000, silenceMs: 1500, level: 'b-level' });
+    } catch { c.track.enabled = false; bud.rec = null; setBuddyState('idle'); toast('The microphone is off.'); }
+  }
+  function buddyEvent(c, ev) {
+    const T = bud.pending && bud.pending.conn === c ? bud.pending : null;
+    // his bubble for a transcript: matched by item id, else the turn's own bubble
+    const mine = (id) => bud.chat.msgs.find((m) => m.item && m.item === id) || (T && (!T.me.item || T.me.item === id) ? T.me : null);
+    switch (ev.type) {
+      case 'input_audio_buffer.committed': if (T && !T.me.item) T.me.item = ev.item_id; break;
+      case 'conversation.item.input_audio_transcription.completed': {
+        const m = mine(ev.item_id);
+        if (m) { setMsg(m, (ev.transcript || '').trim() || '(couldn’t catch the words)'); saveBuddy(); }
+        break;
+      }
+      case 'conversation.item.input_audio_transcription.failed': {
+        const m = mine(ev.item_id); if (m && !m.text) { setMsg(m, '(couldn’t catch the words)'); saveBuddy(); }
+        break;
+      }
+      case 'response.created': c.inResponse = true; break;
+      case 'response.output_audio_transcript.delta':
+        if (T) setMsg(T.bot, T.bot.text + (ev.delta || '')); break;
+      case 'response.output_audio_transcript.done':
+        if (T && ev.transcript) setMsg(T.bot, ev.transcript); break;
+      case 'output_audio_buffer.started': c.speaking = true; if (bud.state === 'thinking') setBuddyState('speaking'); break;
+      case 'output_audio_buffer.stopped': case 'output_audio_buffer.cleared':
+        c.speaking = false; if (bud.state === 'speaking') setBuddyState('idle'); break;
+      case 'response.done': {
+        c.inResponse = false; c.lastUse = Date.now();
+        const resp = ev.response || {};
+        if (T) {
+          if (!T.bot.text) {
+            const said = (resp.output || []).flatMap((o) => o.content || []).map((p) => p.transcript || p.text || '').join(' ').trim();
+            if (said) setMsg(T.bot, said);
+          }
+          buddyTurnDone();
+          if (bud.state === 'thinking') setBuddyState(c.speaking ? 'speaking' : 'idle');
+        }
+        const model = buddyModel(), usage = resp.usage;
+        if (usage) logCost({ ts: new Date().toISOString(), kind: 'buddy', model, usage, cost: rtCost(model, usage) }, 'buddy');
+        break;
+      }
+      case 'error':
+        console.warn('Buddy:', ev.error);
+        if (T) { buddyTurnDone(); setBuddyState('idle'); toast('Oops, something went wrong. Try again!'); }
+        if (ev.error && /expired/i.test(String(ev.error.code || ev.error.message || ''))) rtClose('buddy');
+        break;
+    }
+  }
+  $('b-talk').onclick = buddyTap;
+  $('b-new').onclick = () => {
+    if (bud.rec) { bud.rec.abort(); bud.rec = null; }
+    buddyInterrupt(); rtClose('buddy');
+    saveBuddy(); bud.chat = newChat(); bstore.set('current', bud.chat.id);
+    renderBuddyChat(); setBuddyState('idle');
+  };
+
+  // Past chats: a plain transcript view for a parent (no PIN). Swipe a chat left to delete it.
+  const fmtWhen = (ts) => new Date(ts).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  function pastEmpty() { $('b-panel-body').replaceChildren(h('div', 'pc-none', 'No chats yet.')); }
+  function openPast() {
+    saveBuddy();
+    $('b-panel').hidden = false; $('b-panel-title').textContent = 'Past chats'; $('b-panel-back').onclick = closePast;
+    const body = $('b-panel-body'); body.replaceChildren();
+    const list = bud.chats.filter((c) => c.msgs.some((m) => m.text)).slice().reverse();
+    if (!list.length) return pastEmpty();
+    for (const ch of list) {
+      const el = h('div', 'pc-item swipe');
+      const del = h('button', 'del'); del.setAttribute('aria-label', 'Delete this chat'); del.appendChild(h('span', '', 'Delete'));
+      const inner = h('div', 'turn-inner');
+      const n = ch.msgs.filter((m) => m.text).length;
+      const first = (ch.msgs.find((m) => m.who === 'me' && m.text) || ch.msgs.find((m) => m.text) || {}).text || '';
+      inner.appendChild(h('div', 'pc-when', `${fmtWhen(ch.started)}${ch === bud.chat ? ' · now' : ''} · ${n} message${n === 1 ? '' : 's'}`));
+      inner.appendChild(h('div', 'pc-first', first));
+      inner.addEventListener('click', () => viewChat(ch));
+      el.append(del, inner);
+      enableSwipe(el, () => deleteChat(ch, el));
+      body.appendChild(el);
+    }
+  }
+  function viewChat(ch) {
+    $('b-panel-title').textContent = fmtWhen(ch.started); $('b-panel-back').onclick = openPast;
+    const v = h('div', 'pc-view');
+    for (const m of ch.msgs) if (m.text) bubble(m, v);
+    $('b-panel-body').replaceChildren(v);
+  }
+  function deleteChat(ch, el) {
+    bud.chats = bud.chats.filter((c) => c !== ch);
+    if (ch === bud.chat) { buddyInterrupt(); rtClose('buddy'); bud.chat = newChat(); renderBuddyChat(); setBuddyState('idle'); }
+    saveBuddy(); el.remove();
+    if (!$('b-panel-body').querySelector('.pc-item')) pastEmpty();
+    toast('Deleted.', 2500);
+  }
+  function closePast() { $('b-panel').hidden = true; }
+  $('b-past').onclick = openPast;
+
+  // ---------- profiles ----------
+  function loadCoach() {
+    settings = Object.assign({}, COACH_DEFAULTS, store.get('settings', {}));
+    if (CFG.voices && !CFG.voices.includes(settings.voice)) settings.voice = CFG.voice;
+    if (CFG.direct && settings.askEngine === 'classic') { settings.askEngine = 'rt'; saveSettings(); }
+    history = store.get('history', []);
+    cards = store.get('cards', []);
+    meta = store.get('meta', { day: today(), added: 0, reviewed: 0 });
+    $('stream').replaceChildren(); $('empty-coach').style.display = '';
+    history.forEach((t) => renderTurn(t));
+    collapseOld(); showPage('coach'); renderReview();
+  }
+  // Stop whatever is going on (a recording, a turn, Shirley or Buddy talking) without saving anything half-done.
+  function stopAll() {
+    if (recCtl) { recCtl.abort(); recCtl = null; }
+    if (sayCtl) { sayCtl.abort(); sayCtl = null; }
+    if (bud.rec) { bud.rec.abort(); bud.rec = null; }
+    if (bud.pending) buddyTurnDone();
+    if (rt.turn) rtEnd();
+    rtSilence(); rtClose();
+    if (current) current.pause();
+    busy = false; setSpeakState('idle'); setBuddyState('idle');
+    $('sheet').classList.remove('open'); $('b-panel').hidden = true;
+  }
+  function enterProfile(p) {
+    if (!PROFILES.includes(p)) return showPicker();
+    stopAll();
+    P = p; dev.set('profile', p); dev.set('lastProfile', p);
+    $('phone').className = 'phone profile-' + p;
+    $('picker').hidden = true;
+    $('coach-ui').hidden = p !== 'coach';
+    $('buddy-ui').hidden = p !== 'buddy';
+    document.title = p === 'buddy' ? profileName('buddy') : 'Shirley · English Coach';
+    if (p === 'coach') loadCoach(); else loadBuddy();
+  }
+  function showPicker() {
+    stopAll();
+    P = null; dev.del('profile');
+    $('phone').className = 'phone';
+    $('coach-ui').hidden = true; $('buddy-ui').hidden = true; $('picker').hidden = false;
+    const last = dev.get('lastProfile', '');
+    for (const p of PROFILES) {
+      const n = $('pick-' + p).querySelector('.tname');
+      n.textContent = profileName(p);
+      if (p === last) n.appendChild(h('span', 'last', '上次 · last used'));
+    }
+    document.title = 'Shirley';
+  }
+  $('pick-coach').onclick = () => enterProfile('coach');
+  $('pick-buddy').onclick = () => enterProfile('buddy');
+  $('btn-switch').onclick = showPicker;
+  $('b-switch').onclick = showPicker;
+
+  // ---------- backup / restore (the whole phone: both profiles, all clips) ----------
+  // File: {app: "shirley", version, created, profiles, local: {<localStorage key>: <raw string>}, clips: [{id, profile,
+  // ts, size, slow, kind, type, data: <base64>}]}. The device token is never written to the file.
+  const BACKUP_VERSION = 1;
+  const NOT_BACKED_UP = ['shirley.token'];
+  const blobToB64 = (blob) => new Promise((res, rej) => {
+    const r = new FileReader(); r.onload = () => res(String(r.result).split(',', 2)[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob);
+  });
+  function b64ToBlob(b64, type) {
+    const bin = atob(b64 || ''), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Blob([u], { type: type || 'audio/webm' });
+  }
+  const shirleyKeys = () => { const ks = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('shirley.')) ks.push(k); } return ks; };
+  async function makeBackup() {
+    const local = {};
+    for (const k of shirleyKeys()) if (!NOT_BACKED_UP.includes(k)) local[k] = localStorage.getItem(k);
+    const out = [];
+    for (const c of await clips.all()) {
+      const { blob, ...rest } = c;
+      out.push(Object.assign(rest, { type: (blob && blob.type) || '', data: blob ? await blobToB64(blob) : '' }));
+    }
+    return { app: 'shirley', version: BACKUP_VERSION, created: new Date().toISOString(), profiles: PROFILES, local, clips: out };
+  }
+  async function doBackup() {
+    let text;
+    try { text = JSON.stringify(await makeBackup()); } catch { toast('备份失败 · Backup failed.'); return; }
+    const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+    const name = `shirley-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+    const shell = window.ShirleyShell;
+    if (shell && typeof shell.saveBackup === 'function') {   // the Android kiosk shell saves the file on the phone
+      let path = '';
+      try { path = shell.saveBackup(name, text) || ''; } catch {}
+      toast(path ? `已备份 · Backed up: ${path}` : '备份失败 · Backup failed.', 8000);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    toast(`已备份 · Backed up: ${name}`, 6000);
+  }
+  function askConfirm(lines) {
+    return new Promise((res) => {
+      const box = $('confirm-msg'); box.replaceChildren();
+      lines.forEach((l, i) => box.appendChild(h(i === lines.length - 1 ? 'small' : 'p', '', l)));
+      $('confirm').hidden = false;
+      const done = (v) => { $('confirm').hidden = true; $('confirm-yes').onclick = $('confirm-no').onclick = null; res(v); };
+      $('confirm-yes').onclick = () => done(true); $('confirm-no').onclick = () => done(false);
+    });
+  }
+  function validBackup(b) {
+    return !!b && b.app === 'shirley' && Number.isInteger(b.version) && b.version >= 1 && b.version <= BACKUP_VERSION
+      && !!b.local && typeof b.local === 'object' && Array.isArray(b.clips || []);
+  }
+  async function restoreBackup(b) {
+    const token = localStorage.getItem('shirley.token');
+    const recs = (b.clips || []).filter((c) => c && typeof c.id === 'string' && c.data).map((c) => {
+      const { data, type, ...rest } = c; const blob = b64ToBlob(data, type);
+      return Object.assign(rest, { blob, size: blob.size });
+    });
+    await clips.replaceAll(recs);   // clips first: if that fails, localStorage hasn't changed
+    shirleyKeys().forEach((k) => localStorage.removeItem(k));
+    for (const [k, v] of Object.entries(b.local))
+      if (k.startsWith('shirley.') && !NOT_BACKED_UP.includes(k) && typeof v === 'string') localStorage.setItem(k, v);
+    if (token != null) localStorage.setItem('shirley.token', token);
+    migrateLocal();   // a backup from before profiles would still have un-prefixed keys
+  }
+  $('s-backup').onclick = doBackup;
+  $('s-restore').onclick = () => $('s-restore-file').click();
+  $('s-restore-file').onchange = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    let b = null;
+    try { b = JSON.parse(await f.text()); } catch {}
+    if (!validBackup(b)) { toast('这不是 Shirley 的备份文件 · That isn’t a Shirley backup file.'); return; }
+    const when = b.created ? new Date(b.created).toLocaleString() : '?';
+    const ok = await askConfirm(['用这个备份替换这台手机上的全部记录吗？两个用户的记录都会被替换，无法撤销。',
+      'Replace everything on this phone (both profiles) with this backup? This can’t be undone.',
+      `${when} · ${(b.clips || []).length} recordings`]);
+    if (!ok) return;
+    stopAll();
+    try { await restoreBackup(b); } catch { toast('恢复失败，什么都没改 · Restore failed. Nothing was changed.'); return; }
+    showPicker();   // the restored data may belong to either profile: let whoever is holding the phone choose
+    toast('已恢复 · Restored.', 4000);
+  };
+
+  // ---------- settings (per profile; the name, Backup and Restore in both) ----------
   function openSettings() {
-    $('s-tip').value = settings.tip; $('s-voice').value = settings.voice; $('s-slow').checked = settings.slow;
-    $('s-limit').value = settings.limit; $('s-timing').checked = settings.timing; $('s-engine').value = settings.askEngine;
+    $('s-name').value = profileName(P);
+    if (P === 'buddy') {
+      $('s-voice-lbl').textContent = 'Buddy’s voice'; $('s-name-lbl').textContent = 'Name';
+      $('s-voice').value = bud.settings.voice;
+    } else {
+      $('s-voice-lbl').textContent = 'Shirley’s voice'; $('s-name-lbl').textContent = '名字 Name';
+      $('s-tip').value = settings.tip; $('s-voice').value = settings.voice; $('s-slow').checked = settings.slow;
+      $('s-limit').value = settings.limit; $('s-timing').checked = settings.timing; $('s-engine').value = settings.askEngine;
+    }
     $('sheet').classList.add('open');
   }
   $('btn-settings').onclick = openSettings;
+  $('b-settings').onclick = openSettings;
   $('s-done').onclick = () => {
+    if (!P) { $('sheet').classList.remove('open'); return; }
+    const names = dev.get('names', {}), nm = $('s-name').value.trim().slice(0, 30);
+    if (nm && nm !== DEFAULT_NAMES[P]) names[P] = nm; else delete names[P];
+    dev.set('names', names);
+    if (P === 'buddy') {
+      const v = $('s-voice').value || bud.settings.voice;
+      if (v !== bud.settings.voice) { bud.settings.voice = v; if (bud.state === 'idle') rtClose('buddy'); }
+      bstore.set('settings', bud.settings);
+      $('b-name').textContent = profileName('buddy'); document.title = profileName('buddy');
+      $('sheet').classList.remove('open');
+      return;
+    }
     settings.tip = $('s-tip').value; settings.voice = $('s-voice').value; settings.slow = $('s-slow').checked;
     settings.limit = Math.max(1, Math.min(30, parseInt($('s-limit').value, 10) || 5)); settings.timing = $('s-timing').checked;
     if (settings.askEngine !== $('s-engine').value) { settings.askEngine = $('s-engine').value; rtClose(); }
     saveSettings(); ttsCache.clear(); $('sheet').classList.remove('open'); renderReview();
   };
   $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) $('s-done').click(); });
-  $('s-clear').onclick = () => { rtClose(); history.length = 0; store.set('history', []); $('stream').innerHTML = ''; $('empty-coach').style.display = ''; $('s-done').click(); };
+  $('s-clear').onclick = () => { rtClose(); history.length = 0; store.set('history', []); $('stream').replaceChildren(); $('empty-coach').style.display = ''; $('s-done').click(); };
 
   // ---------- boot ----------
+  migrateLocal();
+  clips.open();   // also moves pre-profile clips into Coach
   api('/api/config').then((r) => r.json()).then((cfg) => {
-    $('s-voice').innerHTML = cfg.voices.map((v) => `<option value="${v}">${v}</option>`).join('');
-    if (!cfg.voices.includes(settings.voice)) settings.voice = cfg.voice;
+    $('s-voice').replaceChildren(...cfg.voices.map((v) => { const o = h('option', '', v); o.value = v; return o; }));
     CFG = cfg;
+    if (!cfg.voices.includes(settings.voice)) settings.voice = cfg.voice;
+    if (P === 'coach' && cfg.direct && settings.askEngine === 'classic') { settings.askEngine = 'rt'; saveSettings(); }
+    if (P === 'buddy' && !bstore.get('settings', null)) bud.settings.voice = cfg.buddy_voice || bud.settings.voice;
     $('s-engine').querySelectorAll('option[value^="rt"]').forEach((o) => { o.disabled = !cfg.rt_available && !cfg.direct; });
     if (cfg.direct) {   // no Classic engine when the phone talks to OpenAI directly
       $('s-engine').querySelector('option[value="classic"]').disabled = true;
-      if (settings.askEngine === 'classic') { settings.askEngine = 'rt'; saveSettings(); }
-      $('s-meta').textContent = `Realtime: ${cfg.rt_models.join(' / ')} · Say it: ${cfg.rt_stt_model} · direct to OpenAI`;
+      $('s-meta').textContent = `Realtime: ${cfg.rt_models.join(' / ')} · Say it: ${cfg.rt_stt_model} · Buddy: ${cfg.buddy_model} · direct to OpenAI`;
     } else {
       $('s-meta').textContent = `Translate: ${cfg.models.stt} · ${cfg.models.chat} · ${cfg.models.tts}` +
-        ` | Ask realtime: ${cfg.rt_models.join(' / ')}${cfg.mock ? ' · MOCK MODE (realtime off)' : ''}`;
+        ` | Ask realtime: ${cfg.rt_models.join(' / ')} · Buddy: ${cfg.buddy_model}${cfg.mock ? ' · MOCK MODE (realtime off)' : ''}`;
     }
     if (!cfg.has_key) toast('No OpenAI key on the server yet — add it to .env and restart.');
   }).catch(() => toast('Server not reachable.'));
-  history.forEach((t) => renderTurn(t));
-  collapseOld();
-  renderReview();
+  // Inside the Android kiosk shell: only a styling hint; nothing depends on it.
+  try { if (window.ShirleyShell && ShirleyShell.isKiosk && ShirleyShell.isKiosk()) document.documentElement.classList.add('kiosk'); } catch {}
+  const startP = dev.get('profile', '');
+  if (PROFILES.includes(startP)) enterProfile(startP); else showPicker();
 })();
 </script>
 </body>

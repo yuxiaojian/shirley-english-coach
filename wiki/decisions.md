@@ -63,3 +63,31 @@ Newest first. Each entry: the decision, why, and what was rejected.
   personal details, the purchase and serial details, and the real Heroku app name and URL were replaced with
   placeholders (`<your-app>`). `deploy.sh` now needs `HEROKU_APP`. *Rejected:* keeping a separate `backend/`
   folder, because the Heroku files only make sense next to `server.py`.
+
+## 2026-11-29
+
+- **Proposed after a short pilot: two profiles in one web app; a café role-play for the adult; a "Why?" buddy
+  for a 10-year-old; native app and kiosk mode shelved.** (Status: proposed, see `plan.md`.)
+  - *Why:* her real problem at work is understanding customers (menu nicknames, accents), which needs the app to
+    speak first as a customer. The child needs a safe voice companion instead of video apps. The phone may be
+    returned, so nothing may depend on it.
+  - *Kept:* the existing coach, as a side feature of her profile.
+  - *Rejected:* two separate apps (two deploys and tokens for one family); kiosk mode via device owner (needs a
+    native app and a factory reset on a phone that may go back; app pinning covers "no other apps"); putting the
+    employer's name or menu terms in the repo (they stay in `private/packs/`).
+- **Revised the same day: native app and kiosk mode are back in, as a thin Kotlin WebView shell.** Buddy speaks
+  English only; she practises at home on this phone.
+  - *Why:* kiosk mode is what keeps the child from drifting into other apps; app pinning is too easy to undo.
+  - *Condition:* it must be fully reversible for a return: a PIN-protected exit and removal in the app, a test-only
+    device owner removable over adb, and a factory reset with no Google account (so no FRP lock). Rehearsed in
+    Phase 1 before relying on it.
+  - *Rejected:* a full Jetpack Compose rewrite (two UIs to keep in sync); app pinning (a child can learn to unpin).
+- **Kiosk shell details (built 2026-11-29):** setup goes to a separate `SetupActivity` guarded by the `DUMP`
+  permission (only adb can change the URL or PIN); the token is sent through adb's stdin so it doesn't reach
+  logcat; the PIN is a 4–12 digit salted PBKDF2 hash with a 60 s lockout after 5 tries; the HOME entry is enabled
+  only while kiosk is on; `testOnly` so adb can always remove the owner; no AndroidX dependencies.
+  *Rejected:* setup extras on `MainActivity` (any app could send them).
+- **Profiles and Buddy details (built 2026-11-29):** Buddy uses the mini Realtime model and the `shimmer` voice
+  (both `.env` overrides); one connection per chat, renewed after 10 idle minutes or at 55 minutes, replaying the
+  last 12 lines as text; text only, no audio kept, last 200 chats. Existing data moves into Coach once. The backup
+  file holds everything except the device token; after a Restore the profile picker shows.

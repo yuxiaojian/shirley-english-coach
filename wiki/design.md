@@ -1,5 +1,8 @@
 # Design
 
+Two profiles share the phone since 2026-11-29: **Coach** (this page's two buttons, for the adult learner) and
+**Buddy** (an English voice chat for a 10-year-old). See "Profiles" and "Buddy" below.
+
 Inspired by a concept demo ("Shirley / English Coach", a staged demo using OpenAI voices on a Unihertz keyboard
 phone). We copied its feel (one calm screen, paper background, serif English) and changed one thing: two speak
 buttons instead of one.
@@ -58,7 +61,8 @@ Older cards collapse to one line, so the newest turn always has the screen. Tap 
 **Deleting one:** swipe a card left to reveal a red **删除 Delete** button and tap it. The card, its history entry
 and both recordings (hers and Shirley's) are removed from the phone, with a brief "已删除 · Deleted." There's no
 undo and no confirmation dialog, because the swipe-then-tap is already two deliberate steps. Tapping elsewhere or
-swiping back closes it. Review cards made from that turn are kept.
+swiping back closes it. A swipe that starts on a card belongs to the card; only a swipe on the empty area
+switches pages (or use the tabs at the top). Review cards made from that turn are kept.
 
 **Layout on the phone:** the page fits the visible area (`100dvh`), so the button bar sits above Chrome's toolbar
 without scrolling. Chrome's "Translate page?" offer is turned off (`notranslate`) so it never rewrites the Chinese.
@@ -76,12 +80,58 @@ Swipe or tap the second line at the top.
 
 ## Settings
 
-Tip language · voice (shared by both buttons) · slow and clear · new cards per day · Ask engine (Realtime /
-Realtime mini / Classic) · show timings and cost · clear conversation. On the device, Settings will sit behind a
-parent PIN (Phase 4).
+Name (the profile's display name) · tip language · voice (shared by both buttons) · slow and clear · new cards per
+day · Ask engine (Realtime / Realtime mini / Classic) · show timings and cost · 备份 Back up · 恢复 Restore · clear
+conversation. No PIN (decided 2026-11-29); only leaving kiosk mode is guarded, by the Android shell.
 
-## Kids' flavor (Phase 5)
+## Profiles (Phase 2, built 2026-11-29)
 
-The same app and backend. A "Why?" persona that is Socratic, gives short answers and always ends with a question
-back to the child. No review page; a parent transcript view behind the PIN. Not for preschoolers. Younger school-age
-children use it with a parent nearby.
+Two people share one phone. With no profile active the page shows a **start screen** with two big tiles:
+
+| Tile (default name) | Who | Opens |
+| --- | --- | --- |
+| **Coach · 练英语** | The adult learner | Everything above, unchanged: Translate, Ask, Say it, Review, swipe-to-delete |
+| **Buddy** | A 10-year-old | The Buddy screen (below) |
+
+- The picker says 谁在用？ / Who's using Shirley? and marks the last-used tile (上次 · last used).
+- The page reopens the active profile after a reload or restart. A small **⇄ 切换** (Coach) / **⇄ Switch** (Buddy)
+  control at the top left returns to the picker. Switching stops whatever is recording or talking.
+- No PIN on either profile, no time limits, no quiet hours.
+- Each profile has its own history, cards, settings, cost log and recordings; nothing is shared or mixed.
+- Names can be changed in Settings (Name). They're stored on the phone only.
+- There's room for a third Coach mode (the café role-play, Phase 4) on the Coach screen; it doesn't need a new profile.
+
+## Backup and Restore (both profiles at once)
+
+In Settings on either profile.
+
+- **备份 · Back up** writes one JSON file with everything on the phone: both profiles' data and all recordings. In
+  the Android kiosk shell the shell saves the file and the page shows the saved path; in Chrome it's a normal download
+  (`shirley-backup-YYYY-MM-DD-HHMM.json`).
+- **恢复 · Restore** opens a file chooser. A file that isn't a Shirley backup is refused with a message. Otherwise a
+  bilingual confirm says it **replaces everything on this phone (both profiles)** and can't be undone. Cancel changes
+  nothing. After a restore the picker is shown.
+
+## Buddy (Phase 3, built 2026-11-29)
+
+A voice chat companion for a 10-year-old. **English only:** no translation, no Chinese, no tips or corrections. If
+he speaks Chinese, Buddy answers in simple English.
+
+- **One screen, big and calm.** The name at the top, the conversation as simple bubbles (his words on the right,
+  Buddy's on the left in the serif type), and one large round green **Tap to talk** button.
+- **Talking:** tap, speak, then tap again or pause for about 1.5 s. The button turns red while listening ("Listening…
+  tap when done"), then "Thinking…". Tapping while Buddy speaks interrupts him and starts listening.
+- **New chat** (bottom left) starts a fresh conversation; Buddy forgets the old one. Within a chat he remembers what
+  was said.
+- **Past chats** (top right): a list of earlier chats (date, number of messages, his first words). Tap one to read
+  the whole transcript. Swipe a chat left to delete it. This is the parent view; there's no PIN.
+- **Settings:** Name, Buddy's voice (default `shimmer`, a warm, playful voice), Back up, Restore.
+- No Review page, no cards, no Say it, no tips, no timings, no streaks or scores.
+- **What Buddy is like** (the prompt, `BUDDY_RT_PROMPT`): curious and kind; 1–3 short sentences in simple words; often
+  ends with a question back or a fun follow-up. Does stories, riddles, jokes, "why" questions, 20 questions, simple
+  science and maths. For homework he helps the child think (hints, smaller steps) rather than giving the answer.
+  Honest when unsure. Age-appropriate only; never asks for or repeats personal details; steers away from unsafe
+  topics and dangerous challenges; for anything worrying or about serious feelings, tells him to talk to Mom or Dad or
+  a trusted adult; never asks him to keep secrets from his parents; says he's a computer helper if asked; no
+  shopping, links or other apps.
+- Only the **text** of his chats is kept, on the phone. No audio is recorded for Buddy.
