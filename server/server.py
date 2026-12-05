@@ -403,7 +403,7 @@ SHOW_CARD_TRANSLATE_TOOL = {
     },
 }
 
-SESSION_KINDS = ("translate", "ask", "sayit", "buddy", "cafe")
+SESSION_KINDS = ("translate", "ask", "sayit", "buddy", "cafe", "register")
 
 # Buddy: an English-only voice companion for a 10-year-old (the Buddy profile). No tools, no tips, no Chinese.
 BUDDY_RT_PROMPT = """You are Buddy, a friendly, curious voice companion for a 10-year-old child. You talk with him out loud, in English only.
@@ -631,6 +631,321 @@ def cafe_session(level: str, voice: str, model: str) -> dict:
     }
 
 
+# --------------------------------------------------------------------------
+# Register practice (laptop page at /register/, see register/requirements.md): the model plays one customer with a
+# fixed order chosen by the page; the learner (the barista) rings it up on an on-screen register. The page sends the
+# order as data in the POST /api/session body; it is checked against the register layout and written into the prompt
+# here, so the prompt stays in this file and the page can't send free text to the model.
+# --------------------------------------------------------------------------
+REGISTER_MODEL = os.environ.get("SHIRLEY_REGISTER_MODEL", "").strip() or RT_MODELS[0]
+REGISTER_MODELS = RT_MODELS + ([REGISTER_MODEL] if REGISTER_MODEL not in RT_MODELS else [])
+REGISTER_DIR = Path(os.environ["SHIRLEY_REGISTER_DIR"]).resolve() if os.environ.get("SHIRLEY_REGISTER_DIR") else next(
+    (d for d in (ROOT / "register-app", ROOT.parent / "register" / "app") if (d / "index.html").is_file()),
+    ROOT.parent / "register" / "app")
+# The learner's real register layout (git-ignored): SHIRLEY_POS_LAYOUT, else ../private/pos/layout.json on the laptop;
+# deploy.sh copies it to ./pos-private/layout.json. Without one, the generic register/app/layout.sample.json is used.
+POS_LAYOUT_PATHS = ([Path(os.environ["SHIRLEY_POS_LAYOUT"])] if os.environ.get("SHIRLEY_POS_LAYOUT") else
+                    [ROOT.parent / "private" / "pos" / "layout.json", ROOT / "pos-private" / "layout.json"])
+
+
+def _read_layout(path: Path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("pages"), dict) else None
+
+
+def load_layout():
+    """(source, layout): the private layout if there is a readable one, else the generic sample, else none."""
+    for p in POS_LAYOUT_PATHS:
+        if p.is_file():
+            data = _read_layout(p)
+            if data:
+                return "custom", data
+            print("  ! the register layout could not be read (bad JSON); using the sample", file=sys.stderr, flush=True)
+    data = _read_layout(REGISTER_DIR / "layout.sample.json")
+    return ("generic", data) if data else ("none", {})
+
+
+def _cells(rows) -> list:
+    """Button labels of a page: rows of "Label:c" strings (c = a color letter), "" for a gap."""
+    out = []
+    for r in rows if isinstance(rows, list) else []:
+        for c in r if isinstance(r, list) else []:
+            if isinstance(c, str) and c:
+                label, _, color = c.rpartition(":")
+                out.append(label if label and len(color) == 1 else c)
+    return out
+
+
+def layout_vocab(lay: dict) -> dict:
+    """What an order may contain, from the layout: the sets the scenario check uses."""
+    size_page = lay.get("size_page", "Size/Shots")
+    acts = lay.get("actions") or {}
+    inactive = set(lay.get("inactive") or [])
+    items = {c for page, rows in (lay.get("pages") or {}).items() if page != size_page for c in _cells(rows)} - inactive
+    pick = lambda key: {a[key] for a in acts.values() if isinstance(a, dict) and isinstance(a.get(key), str)}
+    b = lay.get("builder") or {}
+    page = lambda k: b.get(k) if isinstance(b.get(k), dict) else {}
+    subs = lay.get("submenus") if isinstance(lay.get("submenus"), dict) else {}
+    bases = ({c for c in _cells(page("Custom").get("rows")) if c not in subs} | {c for v in subs.values() for c in _cells(v)}) - inactive
+    quals = [q for q in _cells([page("Custom").get("qualifiers")]) if q not in ("Pumps",)]
+    custom = bases | {f"{q} {c}" for q in quals for c in bases} | pick("custom") | set(_cells([lay.get("food_mods")]))
+    return {"items": items, "food": set(_cells(lay.get("food"))) - inactive, "sizes": set(lay.get("sizes") or []),
+            "milks": set(_cells(page("Milk").get("rows"))) - inactive, "syrups": set(_cells(page("Syrup").get("rows"))) - inactive,
+            "custom": custom, "decaf": pick("decaf"), "roast": pick("roast"),
+            "shot_style": pick("shot_style"),
+            "say": {o["item"]: [str(s)[:40] for s in o.get("say", [])][:6] for o in lay.get("orderable") or []
+                    if isinstance(o, dict) and isinstance(o.get("item"), str) and isinstance(o.get("say"), list)}}
+
+
+LAYOUT_SOURCE, LAYOUT = load_layout()
+VOCAB = layout_vocab(LAYOUT)
+
+REGISTER_LEVELS = {
+    "easy": ("EASY. Speak slowly and very clearly, in short, complete, simple sentences. Say the full menu names, no "
+             "nicknames and no slang. No fillers. Give your whole order in your first or second line."),
+    "normal": ("NORMAL. Speak at a natural, everyday speed, like a friendly regular: casual but clear. Use a nickname or "
+               "a casual way of saying an item or a modifier when there is one (\"an oat latte\", \"with room\"). Light "
+               "fillers are fine (\"um\", \"yeah\")."),
+    "hard": ("HARD. Speak fast and casually, like a busy regular in a hurry: contractions and reductions (\"lemme\", "
+             "\"gonna\", \"can I get uh\"), fillers, a little mumbling, trailing off, the modifiers run together. Use the "
+             "nicknames. You are still a real, polite person, and there is café noise around you."),
+}
+REGISTER_SPEED = {"easy": 0.9, "normal": 1.0, "hard": 1.15}
+REGISTER_SPEEDS = (0.8, 0.9, 1.0, 1.1, 1.2)  # what the page may choose instead of the level's speed
+REGISTER_TYPES = {
+    "regular": "A regular customer with a normal order.",
+    "nickname": "A regular who uses nicknames and short forms for the drinks and the modifiers, as regulars do.",
+    "group": "You are ordering for yourself and a friend (or a coworker): say which drink is for whom.",
+    "unsure": ("You don't know this menu well. Start by describing what you want in general words (for example "
+               "\"something sweet and cold, not too much coffee\") and let the barista suggest something. Then settle on "
+               "exactly the order below, whatever she suggests (\"Ooh, actually, I'll do the ...\")."),
+    "modifiers": "A picky customer with a carefully customised drink: you say every modifier on purpose.",
+    "refill": "A quick visit: a refill or a cup of water, maybe with something small.",
+}
+SYRUP_QS = ("", "Light", "Extra", "No")  # the register's qualifier keys that apply to a syrup ("Sub" = No + a new one)
+HOLD_FIELDS = {"size": "the size", "iced": "whether a drink is hot or iced", "milk": "the milk",
+               "to_go": "whether it's for here or to go", "syrup": "the syrup"}
+
+
+def _short(v, n=40) -> str:
+    return v.strip()[:n] if isinstance(v, str) else ""
+
+
+def check_scenario(sc) -> dict:
+    """The page's scenario, checked against the register layout. Returns a clean copy; raises ValueError."""
+    if not isinstance(sc, dict):
+        raise ValueError("scenario")
+    lines = sc.get("lines")
+    if not isinstance(lines, list) or not 1 <= len(lines) <= 4:
+        raise ValueError("lines")
+    out = []
+    for ln in lines:
+        if not isinstance(ln, dict):
+            raise ValueError("line")
+        item = _short(ln.get("item"))
+        custom = [_short(c) for c in ln.get("custom") or []]
+        if len(custom) > 6 or any(c not in VOCAB["custom"] for c in custom):
+            raise ValueError("custom")
+        if ln.get("type") == "food":
+            if item not in VOCAB["food"]:
+                raise ValueError("food")
+            out.append({"type": "food", "item": item, "custom": custom})
+            continue
+        if item not in VOCAB["items"]:
+            raise ValueError("item")
+        d = {"type": "drink", "item": item, "custom": custom}
+        for f, allowed in (("size", "sizes"), ("decaf", "decaf"), ("roast", "roast"), ("shot_style", "shot_style"),
+                           ("milk", "milks")):
+            v = _short(ln.get(f))
+            if v and v not in VOCAB[allowed]:
+                raise ValueError(f)
+            d[f] = v
+        d["iced"] = ln.get("iced") is True
+        shots = ln.get("shots")
+        if shots is not None and (not isinstance(shots, int) or isinstance(shots, bool) or not 1 <= shots <= 8):
+            raise ValueError("shots")
+        d["shots"] = shots
+        syrups = ln.get("syrups") or []
+        if not isinstance(syrups, list) or len(syrups) > 3:
+            raise ValueError("syrups")
+        d["syrups"] = []
+        for s in syrups:
+            name, pumps, q = _short((s or {}).get("name")), (s or {}).get("pumps"), (s or {}).get("q") or ""
+            if (name not in VOCAB["syrups"] or q not in SYRUP_QS
+                    or (pumps is not None and (not isinstance(pumps, int) or isinstance(pumps, bool) or not 1 <= pumps <= 12))):
+                raise ValueError("syrup")
+            d["syrups"].append({"name": name, "pumps": pumps, "q": q})
+        d["for"] = _short(ln.get("for"), 20) if sc.get("type") == "group" else ""
+        out.append(d)
+    hold = sc.get("held_back") or []
+    if not isinstance(hold, list) or len(hold) > 2 or any(h not in HOLD_FIELDS for h in hold):
+        raise ValueError("held_back")
+    change = sc.get("change")
+    if change is not None:
+        if (not isinstance(change, dict) or not isinstance(change.get("line"), int) or not 0 <= change["line"] < len(out)
+                or out[change["line"]]["type"] != "drink" or change.get("field") not in ("iced", "size", "milk")):
+            raise ValueError("change")
+        first = change.get("first")
+        ok = {"iced": isinstance(first, bool), "size": first in VOCAB["sizes"], "milk": first in VOCAB["milks"] or first == ""}
+        if not ok[change["field"]]:
+            raise ValueError("change")
+        change = {"line": change["line"], "field": change["field"], "first": first}
+    if not isinstance(sc.get("to_go"), bool):
+        raise ValueError("to_go")
+    kind = sc.get("type", "regular")
+    if kind not in REGISTER_TYPES:
+        raise ValueError("type")
+    return {"lines": out, "to_go": sc["to_go"], "held_back": hold, "change": change, "type": kind,
+            "ask": sc.get("ask") is True}
+
+
+def line_text(d: dict) -> str:
+    """One order line as the customer's own shopping list, in register words."""
+    if d["type"] == "food":
+        return d["item"] + (" (" + ", ".join(d["custom"]) + ")" if d["custom"] else "")
+    bits = []
+    if d["iced"]:
+        bits.append("iced")
+    if d["milk"]:
+        bits.append(f"{d['milk']} milk" if "milk" not in d["milk"].lower() else d["milk"])
+    for s in d["syrups"]:
+        if s.get("q") == "No":
+            bits.append(f"no {s['name']} (leave out the {s['name']} it normally comes with)")
+        elif s.get("q"):
+            bits.append(f"{s['q'].lower()} {s['name']}")
+        else:
+            bits.append(f"{s['pumps']} pumps of {s['name']}" if s["pumps"] else f"{s['name']} (the usual amount)")
+    if d["shots"]:
+        bits.append(f"{d['shots']} shots in total")
+    if d["roast"]:
+        bits.append(f"{d['roast']} roast")
+    if d["decaf"]:
+        bits.append(d["decaf"])
+    if d["shot_style"]:
+        bits.append(d["shot_style"])
+    bits += d["custom"]
+    head = (d["size"] + " " if d["size"] else "") + d["item"]
+    say = VOCAB["say"].get(d["item"])
+    return (head + (": " + ", ".join(bits) if bits else ", no changes") + (f" — for {d['for']}" if d.get("for") else "")
+            + (f"  (people also call it: {', '.join(say)})" if say else ""))
+
+
+def register_prompt(level: str, sc: dict) -> str:
+    order = "\n".join(f"{i + 1}. {line_text(d)}" for i, d in enumerate(sc["lines"]))
+    order += "\nFor here or to go: " + ("to go" if sc["to_go"] else "for here")
+    steps = []
+    if sc["held_back"]:
+        steps.append("Leave out " + " and ".join(HOLD_FIELDS[h] for h in sc["held_back"])
+                     + " at first. Say it only when the barista asks; if she never asks, don't say it.")
+    if sc["change"]:
+        ch = sc["change"]
+        first = {"iced": "hot" if ch["first"] is False else "iced", "size": ch["first"],
+                 "milk": (ch["first"] or "regular") + " milk"}[ch["field"]]
+        steps.append(f"Change your mind once: first ask for item {ch['line'] + 1} with {first}, then a moment later "
+                     "change it to what the list says (\"Actually, can you make that ...?\").")
+    if sc["ask"]:
+        steps.append("Ask the barista one short question during the visit, as customers do (\"Is that one sweet?\", "
+                     "\"What's popular?\"). Listen to her answer, then carry on with the same order.")
+    return (REGISTER_RT_PROMPT.replace("{level_desc}", REGISTER_LEVELS[level])
+            .replace("{type_desc}", REGISTER_TYPES[sc["type"]]).replace("{order}", order)
+            .replace("{steps}", "\n".join("- " + s for s in steps) or "- Order naturally."))
+
+
+REGISTER_RT_PROMPT = """You are playing ONE customer at the front counter of a coffee shop in the United States. The person you talk to is the barista: a Mandarin speaker who works at a coffee shop and is practising taking orders. While you talk, she rings your order up on the register. You are her role-play partner for that practice.
+
+Who you are:
+- An ordinary American customer. American English only, with an everyday American accent. Never speak Chinese, even if the barista does; if she speaks Chinese, look a little puzzled and ask again in English.
+- Level: {level_desc}
+- Situation: {type_desc}
+
+Your order. It is fixed: order exactly this, nothing more and nothing less. It is written in the register's words; say it the way a customer says it out loud (you may use the nicknames listed). "Shots in total" means you ask for that many shots (for example "an extra shot"). "The usual amount" means you just name the syrup.
+{order}
+
+How the visit goes:
+- You speak first. Walk up, greet her briefly and start your order, like a real customer would.
+{steps}
+- Keep every turn short, like a real customer at a counter: usually one or two sentences.
+- Answer her questions naturally ("What size?", "Hot or iced?", "What milk?", "For here or to go?", "Anything else?", "Can I get a name?"). If she asks about something your order doesn't mention (whipped cream, room, a pastry...), answer so that your order stays exactly as written ("No, that's it", "Just regular").
+- If she asks you to repeat, do repeat it. At Easy and Normal, repeat it more slowly and clearly. At Hard, a little calmer, with slightly different words, but still casual.
+- If she repeats the order back wrong, correct her naturally, as a customer would ("No, oat milk, not almond.").
+- Stay in character the whole time. During the visit never teach, explain, translate, correct her English, praise her or give tips, and never say this is practice or a role-play.
+- When the order is complete (she tells you the total, asks for your name, or says it'll be right up), give a first name if she asks for one, thank her and say goodbye in a few words, for example "Thanks, have a good one!", then stop. Your last line must contain a clear goodbye such as "bye" or "have a good one".
+- Never say the name of a coffee chain.
+
+Only if you are asked to after the visit: step out of character and call order_done honestly, following those instructions."""
+
+# Sent by the page with the forced order_done call (response.create instructions), with {tip_lang} filled in here.
+REGISTER_DONE_PROMPT = """The visit is over. Step out of character and don't speak. Call the order_done tool exactly once, based on the whole conversation above.
+
+- lines: what you, the customer, actually ordered by the end of the conversation (after any change of mind), one entry per item, in the order you asked for them. Use the register names from your order list (item, size, milk, syrup, custom) wherever they match. Use "" for a field you didn't ask for, false for iced unless you asked for it iced, null for shots unless you asked for more or fewer shots (then the total), [] for no syrups and no custom. For a syrup: pumps if you said a number, q = "Light" or "Extra" if you asked for light or extra, "No" if you asked for none of a syrup the drink normally has (with that syrup's name), else "". Custom entries use the register's words, for example "Light Ice", "No Whipped Cream", "Extra Caramel Drizzle", "With Room". type is "food" for food, else "drink". If what you said was different from your order list, report what you actually said: the barista heard that.
+- to_go: true if you said to go, false if for here, null if it never came up.
+- terms: the nicknames, modifiers, size words and casual phrases you used that a learner might not know, in the order they came up, at most 8. said = your exact words; means = the meaning in plain English, with the register word if there is one; zh = the meaning in Chinese. [] if none.
+- better_line: one thing the barista said that a native barista would say more naturally: she_said = her words, natural = the natural line. null if her lines were already natural or she said nothing in English.
+- tip: one short, kind tip (at most 20 words) in {tip_lang}, about taking orders in English at the counter: a useful line, or how to ask a customer to repeat or confirm. No scores."""
+
+_ORDER_LINE = {
+    "type": "object", "additionalProperties": False,
+    "properties": {"type": {"type": "string", "enum": ["drink", "food"]}, "item": {"type": "string"},
+                   "size": {"type": "string"}, "iced": {"type": "boolean"}, "milk": {"type": "string"},
+                   "syrups": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                                         "properties": {"name": {"type": "string"},
+                                                                        "pumps": {"type": ["integer", "null"]},
+                                                                        "q": {"type": "string", "enum": list(SYRUP_QS)}},
+                                                         "required": ["name", "pumps", "q"]}},
+                   "shots": {"type": ["integer", "null"]}, "decaf": {"type": "string"}, "roast": {"type": "string"},
+                   "shot_style": {"type": "string"}, "custom": {"type": "array", "items": {"type": "string"}}},
+    "required": ["type", "item", "size", "iced", "milk", "syrups", "shots", "decaf", "roast", "shot_style", "custom"],
+}
+ORDER_DONE_TOOL = {
+    "type": "function",
+    "name": "order_done",
+    "description": "Only after the visit, when asked: what the customer actually ordered, and a short review for the barista.",
+    "parameters": {
+        "type": "object", "additionalProperties": False,
+        "properties": {
+            "lines": {"type": "array", "items": _ORDER_LINE},
+            "to_go": {"type": ["boolean", "null"]},
+            "terms": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                                 "properties": {"said": {"type": "string"}, "means": {"type": "string"},
+                                                                "zh": {"type": "string"}},
+                                                 "required": ["said", "means", "zh"]}},
+            "better_line": {"type": ["object", "null"], "additionalProperties": False,
+                            "properties": {"she_said": {"type": "string"}, "natural": {"type": "string"}},
+                            "required": ["she_said", "natural"]},
+            "tip": {"type": "string"},
+        },
+        "required": ["lines", "to_go", "terms", "better_line", "tip"],
+    },
+}
+
+
+def register_done_prompts() -> dict:
+    return {t: REGISTER_DONE_PROMPT.replace("{tip_lang}", "Simplified Chinese" if t == "zh" else "English") for t in ("zh", "en")}
+
+
+def register_session(level: str, voice: str, model: str, scenario: dict | None, speed: float | None = None) -> dict:
+    """One customer visit at the register. Hands-free: her hands are on the register, so the server detects her turns
+    (a headset is best). Her words are transcribed for the review. order_done is listed but off until the page forces it."""
+    return {
+        "type": "realtime",
+        "model": model,
+        "instructions": register_prompt(level, scenario or {}),
+        "output_modalities": ["audio"],
+        "audio": {
+            "input": {"turn_detection": {"type": "server_vad", "silence_duration_ms": 800, "prefix_padding_ms": 300,
+                                         "create_response": True, "interrupt_response": True},
+                      "noise_reduction": {"type": "far_field"}, "transcription": {"model": BUDDY_STT_MODEL}},
+            "output": {"voice": voice if voice in VOICES else random.choice(VOICES),
+                       "speed": speed if speed in REGISTER_SPEEDS else REGISTER_SPEED[level]},
+        },
+        "tools": [ORDER_DONE_TOOL],
+        "tool_choice": "none",
+    }
+
+
 def transcription_session() -> dict:
     """Say it in direct mode: English only, and no hint of the target sentence (no prompt)."""
     tr = {"model": RT_STT_MODEL}
@@ -642,9 +957,12 @@ def transcription_session() -> dict:
             "audio": {"input": {"noise_reduction": {"type": "near_field"}, "transcription": tr, "turn_detection": None}}}
 
 
-def mint_session(kind: str, tip_lang: str, voice: str, slow: bool, model: str, level: str = "normal") -> dict:
+def mint_session(kind: str, tip_lang: str, voice: str, slow: bool, model: str, level: str = "normal",
+                 scenario: dict | None = None, speed: float | None = None) -> dict:
     """Direct mode: mint a short-lived client secret for one session the page will start itself over WebRTC."""
-    if kind == "sayit":
+    if kind == "register":
+        session = register_session(level, voice, model, scenario, speed)
+    elif kind == "sayit":
         session, model = transcription_session(), RT_STT_MODEL
     elif kind == "cafe":
         session = cafe_session(level, voice, model)
@@ -840,35 +1158,48 @@ class Handler(BaseHTTPRequestHandler):
         if not ctype.startswith("application/json"):
             return self._json(415, {"error": "JSON only.", "code": "type"})
         try:
-            if not isinstance(json.loads(body or b"{}"), dict):
+            req = json.loads(body or b"{}")
+            if not isinstance(req, dict):
                 raise ValueError
         except ValueError:
             return self._json(400, {"error": "Bad JSON.", "code": "bad"})
         q = {k: v[0] for k, v in parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "").items()}
         kind, tip = q.get("kind", ""), q.get("tip", "zh")
-        # Café: no voice means a random one per customer (variety); the page normally sends none.
-        voice = q.get("voice", random.choice(VOICES) if kind == "cafe" else DEFAULT_VOICE)
+        # Café and the register: no voice means a random one per customer (variety); the page normally sends none.
+        voice = q.get("voice", random.choice(VOICES) if kind in ("cafe", "register") else DEFAULT_VOICE)
         slow = q.get("slow", "0")
-        model = q.get("model", CAFE_MODEL if kind == "cafe" else RT_MODELS[0])
+        model = q.get("model", CAFE_MODEL if kind == "cafe" else REGISTER_MODEL if kind == "register" else RT_MODELS[0])
         level = q.get("level", "normal")
+        try:  # register only: the customer's speaking speed, if chosen (else the level's)
+            speed = float(q["speed"]) if kind == "register" and q.get("speed") else None
+        except ValueError:
+            speed = -1.0
         if (kind not in SESSION_KINDS or tip not in ("zh", "en") or voice not in VOICES or slow not in ("0", "1")
-                or (kind not in ("sayit", "buddy", "cafe") and model not in RT_MODELS)
+                or (kind not in ("sayit", "buddy", "cafe", "register") and model not in RT_MODELS)
                 or (kind == "buddy" and model not in BUDDY_MODELS)
-                or (kind == "cafe" and (model not in CAFE_MODELS or level not in CAFE_LEVELS))):
+                or (kind == "cafe" and (model not in CAFE_MODELS or level not in CAFE_LEVELS))
+                or (kind == "register" and (model not in REGISTER_MODELS or level not in REGISTER_LEVELS
+                                            or (speed is not None and speed not in REGISTER_SPEEDS)))):
             return self._json(400, {"error": "Unknown option.", "code": "bad"})
+        scenario = None
+        if kind == "register":  # the order the customer will place, as data, checked against the register layout
+            try:
+                scenario = check_scenario(req.get("scenario"))
+            except ValueError as e:
+                return self._json(400, {"error": "Unknown order.", "code": "scenario", "field": str(e)})
         limited = LIMITER.take()
         if limited:
             return self._json(429, {"error": LIMIT_MSGS[limited], "code": limited})
         t0 = time.perf_counter()
         try:
-            out = mint_session(kind, tip, voice, slow == "1", model, level)
+            out = mint_session(kind, tip, voice, slow == "1", model, level, scenario, speed)
         except UpstreamError as e:  # OpenAI's error text can echo part of the key: log and return only the status
             print("session_error " + json.dumps({"kind": kind, "upstream_status": e.status}), flush=True)
             return self._json(502, {"error": "暂时连不上，请稍后再试。 · Couldn't reach Shirley's voice service. Try again soon.",
                                     "code": "upstream", "upstream_status": e.status})
         # Metadata only: never the secret, never anything the learner said.
         meta = {"kind": kind, "model": out["model"], "ms": round((time.perf_counter() - t0) * 1000), "today": LIMITER.count}
-        if kind == "cafe":
+        if kind in ("cafe", "register"):
             meta["level"] = level
         print("session " + json.dumps(dict(meta, ts=time.strftime("%Y-%m-%dT%H:%M:%S"))), flush=True)
         return self._json(200, out)
@@ -888,7 +1219,21 @@ class Handler(BaseHTTPRequestHandler):
                                     "direct": DIRECT, "rt_stt_model": RT_STT_MODEL, "rt_prices": RT_AUDIO_PRICES,
                                     "buddy_model": BUDDY_MODEL, "buddy_voice": BUDDY_VOICE,
                                     "cafe_model": CAFE_MODEL, "cafe_levels": list(CAFE_LEVELS), "cafe_pack": MENU_SOURCE,
-                                    "cafe_review_prompt": cafe_review_prompts()})
+                                    "cafe_review_prompt": cafe_review_prompts(),
+                                    "register_model": REGISTER_MODEL, "register_levels": list(REGISTER_LEVELS),
+                                    "register_types": list(REGISTER_TYPES), "register_layout": LAYOUT_SOURCE,
+                                    "register_speeds": list(REGISTER_SPEEDS), "register_level_speed": REGISTER_SPEED,
+                                    "register_done_prompt": register_done_prompts()})
+        if path == "/register":
+            return self._redirect("/register/")
+        if path == "/register/layout.json":  # the register layout in use: the private one if deployed, else the sample
+            return self._json(200, LAYOUT)
+        if path.startswith("/register/"):  # the laptop register page (register/app), same origin as /api/session
+            rel = path[len("/register/"):] or "index.html"
+            file = (REGISTER_DIR / rel).resolve()
+            if REGISTER_DIR not in file.parents or not file.is_file():
+                return self._send(404, b"Not found", "text/plain")
+            return self._send(200, file.read_bytes(), STATIC_TYPES.get(file.suffix, "application/octet-stream"))
         if path == "/":
             path = "/index.html"
         file = (STATIC_DIR / path.lstrip("/")).resolve()
@@ -975,6 +1320,7 @@ def main():
     print(f"  recordings saved: {'yes, in ./recordings' if SAVE_AUDIO else 'no'}   log: {log_where}"
           + f"   device token: {'required' if DEVICE_TOKEN else 'off'}", flush=True)
     print(f"  café menu pack: {MENU_SOURCE} ({sum(len(v) for v in MENU.values())} entries)", flush=True)
+    print(f"  register: /register/  layout={LAYOUT_SOURCE} ({len(VOCAB['items'])} items)  model={REGISTER_MODEL}", flush=True)
     if DIRECT:
         print(f"  DIRECT: the page talks to OpenAI itself; POST /api/session mints client secrets"
               f" (max {DAILY_SESSIONS}/day, {BURST_PER_MIN}/min)  say-it={RT_STT_MODEL}", flush=True)

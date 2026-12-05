@@ -1,0 +1,804 @@
+{
+ "version": 2,
+ "title": "REGISTER PRACTICE",
+ "source": "Generic sample layout (tracked). The learner's real layout is private/pos/layout.json, in the same format.",
+ "top_tabs": [
+  "Order",
+  "Tender",
+  "Functions",
+  "Misc",
+  "Beans",
+  "Bottled",
+  "Food",
+  "Drink Builder"
+ ],
+ "tab_colors": {
+  "Misc": "m",
+  "Beans": "m",
+  "Bottled": "m",
+  "Food": "m"
+ },
+ "inactive_tabs": [
+  "Tender",
+  "Functions",
+  "Misc",
+  "Beans",
+  "Bottled"
+ ],
+ "categories": [
+  "Brewed",
+  "Espresso",
+  "Blended",
+  "Tea",
+  "Fruit",
+  "Other"
+ ],
+ "functions": [
+  "Item Availability",
+  "SKU Entry",
+  "Copy Drink",
+  "Add Shot",
+  "Ask Me",
+  "Next Drink"
+ ],
+ "inactive_functions": [
+  "Item Availability",
+  "SKU Entry",
+  "Ask Me"
+ ],
+ "drink_fields": [
+  "Iced",
+  "Decaf",
+  "Shots",
+  "Size",
+  "Syrup",
+  "Milk",
+  "Custom",
+  "Drink"
+ ],
+ "size_page": "Size/Shots",
+ "page_order": [
+  "Size/Shots",
+  "Brewed",
+  "Espresso",
+  "Blended",
+  "Tea",
+  "Fruit",
+  "Other"
+ ],
+ "pages": {
+  "Size/Shots": [
+   [],
+   [],
+   [
+    "Iced:b",
+    "",
+    "",
+    "Decaf:p",
+    "Half Decaf:p"
+   ],
+   [
+    "Light Roast:c"
+   ],
+   [
+    "Single:p",
+    "Double:p",
+    "Triple:p",
+    "Quad:p",
+    "More Shots:p"
+   ],
+   [
+    "Long Shot:m",
+    "Short Shot:m"
+   ],
+   [
+    "Kids:y"
+   ],
+   [
+    "Small:y",
+    "Medium:b",
+    "Large:y"
+   ]
+  ],
+  "Brewed": [
+   [
+    "Drip Coffee:p",
+    "Dark Roast Drip:p",
+    "Decaf Drip:b",
+    "Coffee Refill:o"
+   ],
+   [
+    "Iced Coffee:b",
+    "Cold Brew:b",
+    "Sweet Cream Cold Brew:b",
+    "Nitro Cold Brew:b"
+   ],
+   [
+    "Café au Lait:o"
+   ]
+  ],
+  "Espresso": [
+   [
+    "Americano:p",
+    "Espresso:p",
+    "Espresso Macchiato:p"
+   ],
+   [
+    "Latte:c",
+    "Vanilla Latte:c",
+    "Caramel Latte:c",
+    "Cappuccino:b",
+    "Flat White:b"
+   ],
+   [
+    "Mocha:o",
+    "White Mocha:o",
+    "Cortado:b",
+    "Shaken Espresso:p"
+   ]
+  ],
+  "Blended": [
+   [
+    "Coffee Blended:p",
+    "Mocha Blended:p",
+    "Caramel Blended:p"
+   ],
+   [
+    "Strawberry Cream Blended:b",
+    "Vanilla Cream Blended:b"
+   ]
+  ],
+  "Tea": [
+   [
+    "Chai Latte:c",
+    "Matcha Latte:m",
+    "Earl Grey Latte:p"
+   ],
+   [
+    "Black Iced Tea:b",
+    "Green Iced Tea:b",
+    "Tea Lemonade:l"
+   ],
+   [
+    "Earl Grey Tea:b",
+    "Mint Tea:b",
+    "Honey Lemon Tea:b",
+    "Tea Refill:b"
+   ]
+  ],
+  "Fruit": [
+   [
+    "Berry Cooler:b",
+    "Mango Cooler:b",
+    "Berry Lemonade:l"
+   ],
+   [
+    "Coconut Berry Drink:p"
+   ],
+   [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "Seasonal & Test:s"
+   ]
+  ],
+  "Other": [
+   [
+    "Hot Chocolate:b",
+    "Cold Milk:b",
+    "Steamed Milk:b"
+   ],
+   [
+    "Lemonade:l",
+    "Cup of Water:b",
+    "Cup of Ice:b",
+    "Dog Treat Cup:b"
+   ]
+  ]
+ },
+ "inactive": [
+  "Seasonal & Test",
+  "Seasonal Syrups"
+ ],
+ "actions": {
+  "Iced": {
+   "iced": true
+  },
+  "Light Roast": {
+   "roast": "Light Roast"
+  },
+  "Decaf": {
+   "decaf": "Decaf"
+  },
+  "Half Decaf": {
+   "decaf": "Half Decaf"
+  },
+  "Single": {
+   "shots": 1
+  },
+  "Double": {
+   "shots": 2
+  },
+  "Triple": {
+   "shots": 3
+  },
+  "Quad": {
+   "shots": 4
+  },
+  "More Shots": {
+   "more_shots": true
+  },
+  "Kids": {
+   "custom": "Kids"
+  },
+  "Long Shot": {
+   "shot_style": "Long Shot"
+  },
+  "Short Shot": {
+   "shot_style": "Short Shot"
+  },
+  "Small": {
+   "size": "Small"
+  },
+  "Medium": {
+   "size": "Medium"
+  },
+  "Large": {
+   "size": "Large"
+  }
+ },
+ "sizes": [
+  "Small",
+  "Medium",
+  "Large"
+ ],
+ "size_say": {
+  "Small": "small (12 oz)",
+  "Medium": "medium (16 oz)",
+  "Large": "large (20 oz)"
+ },
+ "food": [
+  [
+   "Bacon Egg Sandwich:o",
+   "Veggie Egg Sandwich:o",
+   "Spinach Wrap:o"
+  ],
+  [
+   "Butter Croissant:c",
+   "Blueberry Muffin:c",
+   "Banana Bread:c",
+   "Lemon Loaf:c"
+  ],
+  [
+   "Egg Bites:o",
+   "Oatmeal:o",
+   "Cake Pop:y"
+  ]
+ ],
+ "orderable": [
+  {
+   "item": "Latte",
+   "say": [
+    "latte",
+    "a café latte"
+   ],
+   "temp": "both",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "2%",
+   "shots": {
+    "Small": 1,
+    "Medium": 2,
+    "Large": 2
+   },
+   "iced_shots": {
+    "Large": 3
+   },
+   "mods": [
+    "milk",
+    "syrup",
+    "shots",
+    "roast",
+    "decaf",
+    "custom"
+   ],
+   "custom_ok": [
+    "Extra Hot",
+    "With Room",
+    "Light Ice",
+    "Whipped Cream"
+   ],
+   "level": 1
+  },
+  {
+   "item": "Vanilla Latte",
+   "say": [
+    "vanilla latte"
+   ],
+   "temp": "both",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "2%",
+   "syrups": [
+    {
+     "name": "Vanilla"
+    }
+   ],
+   "shots": {
+    "Small": 1,
+    "Medium": 2,
+    "Large": 2
+   },
+   "mods": [
+    "milk",
+    "shots",
+    "decaf",
+    "custom",
+    "syrup_mod"
+   ],
+   "custom_ok": [
+    "Extra Hot",
+    "Light Ice"
+   ],
+   "level": 1
+  },
+  {
+   "item": "Cappuccino",
+   "say": [
+    "cappuccino",
+    "a cap"
+   ],
+   "temp": "hot",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "2%",
+   "shots": {
+    "Small": 1,
+    "Medium": 2,
+    "Large": 2
+   },
+   "mods": [
+    "milk",
+    "syrup",
+    "shots",
+    "decaf",
+    "custom"
+   ],
+   "custom_ok": [
+    "Extra Foam",
+    "Light Foam",
+    "Extra Hot"
+   ],
+   "level": 1
+  },
+  {
+   "item": "Americano",
+   "say": [
+    "americano"
+   ],
+   "temp": "both",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "",
+   "shots": {
+    "Small": 2,
+    "Medium": 3,
+    "Large": 4
+   },
+   "mods": [
+    "shots",
+    "roast",
+    "decaf",
+    "custom"
+   ],
+   "custom_ok": [
+    "With Room",
+    "Light Water"
+   ],
+   "level": 1
+  },
+  {
+   "item": "Mocha",
+   "say": [
+    "mocha"
+   ],
+   "temp": "both",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "2%",
+   "syrups": [
+    {
+     "name": "Mocha"
+    }
+   ],
+   "shots": {
+    "Small": 1,
+    "Medium": 2,
+    "Large": 2
+   },
+   "pumps": {
+    "Small": 3,
+    "Medium": 4,
+    "Large": 5
+   },
+   "mods": [
+    "milk",
+    "shots",
+    "custom",
+    "syrup_mod"
+   ],
+   "custom_ok": [
+    "Whipped Cream",
+    "No Whipped Cream"
+   ],
+   "level": 2
+  },
+  {
+   "item": "Flat White",
+   "say": [
+    "flat white"
+   ],
+   "temp": "hot",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "Whole",
+   "shots": {
+    "Small": 2,
+    "Medium": 3,
+    "Large": 3
+   },
+   "mods": [
+    "milk",
+    "decaf"
+   ],
+   "custom_ok": [],
+   "level": 2
+  },
+  {
+   "item": "Drip Coffee",
+   "say": [
+    "a coffee",
+    "a drip",
+    "a regular coffee"
+   ],
+   "temp": "hot",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "",
+   "mods": [
+    "custom"
+   ],
+   "custom_ok": [
+    "With Room"
+   ],
+   "level": 1
+  },
+  {
+   "item": "Cold Brew",
+   "say": [
+    "a cold brew"
+   ],
+   "temp": "iced",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "",
+   "mods": [
+    "syrup",
+    "custom"
+   ],
+   "custom_ok": [
+    "Light Ice",
+    "Cold Foam"
+   ],
+   "level": 1
+  },
+  {
+   "item": "Chai Latte",
+   "say": [
+    "chai",
+    "a chai latte"
+   ],
+   "temp": "both",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "2%",
+   "mods": [
+    "milk",
+    "custom"
+   ],
+   "custom_ok": [
+    "Extra Hot",
+    "Light Ice"
+   ],
+   "level": 1
+  },
+  {
+   "item": "Matcha Latte",
+   "say": [
+    "matcha",
+    "an iced matcha"
+   ],
+   "temp": "both",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "2%",
+   "mods": [
+    "milk",
+    "syrup"
+   ],
+   "custom_ok": [],
+   "level": 2
+  },
+  {
+   "item": "Black Iced Tea",
+   "say": [
+    "an iced tea"
+   ],
+   "temp": "iced",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "",
+   "mods": [
+    "custom"
+   ],
+   "custom_ok": [
+    "Light Ice",
+    "No Ice"
+   ],
+   "level": 1
+  },
+  {
+   "item": "Hot Chocolate",
+   "say": [
+    "a hot chocolate",
+    "a hot cocoa"
+   ],
+   "temp": "hot",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "2%",
+   "mods": [
+    "milk",
+    "custom"
+   ],
+   "custom_ok": [
+    "Kids Temp",
+    "No Whipped Cream"
+   ],
+   "level": 1
+  },
+  {
+   "item": "Coffee Refill",
+   "say": [
+    "a refill"
+   ],
+   "temp": "hot",
+   "sizes": [],
+   "milk": "",
+   "mods": [],
+   "custom_ok": [],
+   "refill": true,
+   "level": 1
+  },
+  {
+   "item": "Cup of Water",
+   "say": [
+    "a water"
+   ],
+   "temp": "iced",
+   "sizes": [
+    "Small",
+    "Medium",
+    "Large"
+   ],
+   "milk": "",
+   "mods": [
+    "custom"
+   ],
+   "custom_ok": [
+    "No Ice"
+   ],
+   "refill": true,
+   "level": 1
+  },
+  {
+   "type": "food",
+   "item": "Butter Croissant",
+   "say": [
+    "a croissant"
+   ],
+   "custom_ok": [
+    "Warmed"
+   ],
+   "level": 1
+  },
+  {
+   "type": "food",
+   "item": "Blueberry Muffin",
+   "say": [
+    "a muffin"
+   ],
+   "custom_ok": [
+    "Warmed"
+   ],
+   "level": 1
+  },
+  {
+   "type": "food",
+   "item": "Bacon Egg Sandwich",
+   "say": [
+    "a bacon egg sandwich"
+   ],
+   "custom_ok": [
+    "Warmed"
+   ],
+   "level": 1
+  },
+  {
+   "type": "food",
+   "item": "Cake Pop",
+   "say": [
+    "a cake pop"
+   ],
+   "custom_ok": [],
+   "level": 1
+  }
+ ],
+ "default_pumps": {
+  "Small": 3,
+  "Medium": 4,
+  "Large": 5
+ },
+ "left_buttons": [
+  "Discount",
+  "Find Order"
+ ],
+ "builder": {
+  "Syrup": {
+   "qualifiers": [
+    "No:d",
+    "Sub:d",
+    "Pumps:c",
+    "Extra:d",
+    "Light:d"
+   ],
+   "rows": [
+    [
+     "Vanilla:c",
+     "Sugar-Free Vanilla:c",
+     "Caramel:c",
+     "Hazelnut:c",
+     "Classic:w"
+    ],
+    [
+     "Brown Sugar:c",
+     "Cinnamon:c",
+     "Peppermint:m",
+     "Mocha:o",
+     "White Mocha:o"
+    ],
+    [
+     "",
+     "",
+     "",
+     "",
+     "",
+     "Seasonal Syrups:d"
+    ]
+   ]
+  },
+  "Milk": {
+   "qualifiers": [],
+   "rows": [
+    [
+     "2%:w",
+     "Whole:w",
+     "Nonfat:w",
+     "Half & Half:w"
+    ],
+    [
+     "Oat:c",
+     "Almond:c",
+     "Soy:c",
+     "Coconut:c"
+    ]
+   ]
+  },
+  "Custom": {
+   "qualifiers": [
+    "No:d",
+    "Sub:d",
+    "",
+    "",
+    "Extra:d",
+    "Light:d"
+   ],
+   "rows": [
+    [
+     "Ice:b",
+     "Water:b",
+     "Whipped Cream:b"
+    ],
+    [
+     "Sugar:g",
+     "Honey:g",
+     "Stevia:g"
+    ],
+    [
+     "Caramel Drizzle:b",
+     "Mocha Drizzle:b"
+    ],
+    [
+     "Foam:w",
+     "",
+     "",
+     "Cold Foams:d"
+    ],
+    [
+     "With Room:w",
+     "Extra Hot:w",
+     "Personal Cup:w",
+     "",
+     "",
+     "More Directions:d"
+    ]
+   ]
+  }
+ },
+ "submenus": {
+  "Cold Foams": [
+   [
+    "Cold Foam:b",
+    "Caramel Cold Foam:b"
+   ]
+  ],
+  "More Directions": [
+   [
+    "Upside Down:w",
+    "Kids Temp:w"
+   ]
+  ]
+ },
+ "food_mods": [
+  "Warmed:o",
+  "Not Warmed:o"
+ ]
+}

@@ -28,6 +28,13 @@ def session_kind(req):
         assert "model" not in s and "instructions" not in s and "tools" not in s
         return "sayit"
     assert s["type"] == "realtime" and s["model"] in ("gpt-realtime-2.1", "gpt-realtime-2.1-mini"), s["model"]
+    if s["instructions"].startswith("You are playing ONE customer at the front counter"):  # the laptop register page
+        assert [t["name"] for t in s["tools"]] == ["order_done"] and s["tool_choice"] == "none", s.get("tools")
+        assert s["audio"]["input"]["turn_detection"]["type"] == "server_vad", s["audio"]["input"]
+        assert s["audio"]["input"]["transcription"]["model"] and s["output_modalities"] == ["audio"]
+        assert s["audio"]["output"]["speed"] in (0.8, 0.9, 1.0, 1.1, 1.15, 1.2), s["audio"]["output"]
+        assert "{order}" not in s["instructions"] and "{steps}" not in s["instructions"] and "Your order." in s["instructions"]
+        return "register"
     assert s["audio"]["input"]["turn_detection"] is None
     if s["instructions"].startswith("You are Buddy"):  # the child's English chat: no tools, his words transcribed
         assert "tools" not in s and "tool_choice" not in s, "Buddy has no card tool"

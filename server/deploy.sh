@@ -3,7 +3,8 @@
 #   HEROKU_APP=<your-app> ./deploy.sh
 # Copies server/server.py + the Heroku files and app/ into a temporary git repo and force-pushes it.
 # Also the café menu packs: server/packs/*.json (generic, tracked) and private/packs/*.json (the real menu,
-# git-ignored) into packs-private/ of the build only. Nothing else: never .env, recordings/, logs/ or .tts_cache/.
+# git-ignored) into packs-private/ of the build only. The register page (register/app) into register-app/, and
+# private/pos/layout.json (the real register layout, git-ignored) into pos-private/. Nothing else: never .env, recordings/, logs/ or .tts_cache/.
 set -euo pipefail
 
 # The app name comes from $HEROKU_APP, or from private/deploy.env (git-ignored) if you keep one.
@@ -27,6 +28,12 @@ PRIVATE_PACKS="$HERE/../private/packs"
 if compgen -G "$PRIVATE_PACKS/*.json" > /dev/null; then
   mkdir "$BUILD/packs-private" && cp "$PRIVATE_PACKS"/*.json "$BUILD/packs-private/"
   echo "Including the private menu pack(s) (names only): $(cd "$PRIVATE_PACKS" && ls *.json | tr '\n' ' ')"
+fi
+mkdir "$BUILD/register-app" && cp "$HERE/../register/app/index.html" "$HERE/../register/app/layout.sample.json" "$BUILD/register-app/"
+PRIVATE_LAYOUT="$HERE/../private/pos/layout.json"
+if [ -f "$PRIVATE_LAYOUT" ]; then
+  mkdir "$BUILD/pos-private" && cp "$PRIVATE_LAYOUT" "$BUILD/pos-private/layout.json"
+  echo "Including the private register layout (pos-private/layout.json)"
 fi
 printf '.env\nrecordings/\nlogs/\n.tts_cache/\n__pycache__/\n' > "$BUILD/.gitignore"
 

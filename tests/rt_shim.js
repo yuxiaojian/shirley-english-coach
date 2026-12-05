@@ -3,7 +3,7 @@
 // (no kind) is an Ask session. window.__rtSent logs every client event; window.__rtSentByKind splits them by kind.
 // window.__translateArgs (set by a test) replaces the Translate card, e.g. to send a reply the page must drop.
 window.__rtSent = [];
-window.__rtSentByKind = { translate: [], ask: [], sayit: [], buddy: [] };
+window.__rtSentByKind = { translate: [], ask: [], sayit: [], buddy: [], register: [] };
 let n = 0;
 class FakeDC extends EventTarget {
   constructor(pc) { super(); this.pc = pc; this.readyState = 'connecting'; setTimeout(() => { this.readyState = 'open'; this.dispatchEvent(new Event('open')); }, 50); }
@@ -40,6 +40,38 @@ window.__rtHandle = (dc, ev) => {
       emit({ type: 'conversation.item.input_audio_transcription.delta', item_id: 'item_s', delta: 'I realy' }, 60);
       emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'item_s', transcript: 'I realy like this coffee' }, 120);
     }
+    return;
+  }
+  if (kind === 'register') {   // the register customer: hands-free, scripted by window.__regSays; order_done from window.__orderDone
+    if (!window.__regSay || window.__regDc !== dc) {
+      window.__regDc = dc;
+      window.__regSay = () => {   // the customer's next scripted line, as audio with a transcript
+        const said = (window.__regSays || []).shift() || 'Okay, thanks!';
+        const ms = window.__regMs || 300;
+        emit({ type: 'response.created' }, 10);
+        emit({ type: 'output_audio_buffer.started' }, 30);
+        emit({ type: 'response.output_audio_transcript.delta', delta: said }, 50);
+        emit({ type: 'response.output_audio_transcript.done', transcript: said }, 70);
+        emit({ type: 'response.done', response: { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_audio', transcript: said }] }] } }, ms);
+        emit({ type: 'output_audio_buffer.stopped' }, ms + 20);
+      };
+      window.__regHear = (text) => {   // the barista speaks: server VAD, her transcript, then the customer answers
+        const item = 'item_r' + (++n);
+        emit({ type: 'input_audio_buffer.speech_started' }, 5);
+        emit({ type: 'input_audio_buffer.committed', item_id: item }, 40);
+        emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: item, transcript: text }, 80);
+        setTimeout(() => window.__regSay(), 100);
+      };
+    }
+    if (ev.type === 'response.create' && ev.response && ev.response.tool_choice && ev.response.tool_choice.name === 'order_done') {
+      const id = 'call_r' + (++n), args = JSON.stringify(window.__orderDone || { lines: [], to_go: null, terms: [], better_line: null, tip: '' });
+      emit({ type: 'response.created' }, 10);
+      emit({ type: 'response.function_call_arguments.done', call_id: id, name: 'order_done', arguments: args }, 60);
+      emit({ type: 'response.done', response: { status: 'completed', output: [{ type: 'function_call', call_id: id, name: 'order_done', arguments: args }] } }, 80);
+      return;
+    }
+    if (ev.type === 'response.create') window.__regSay();
+    if (ev.type === 'response.cancel') { window.__regCancelled = true; emit({ type: 'response.done', response: { status: 'cancelled', output: [] } }, 10); }
     return;
   }
   if (kind === 'buddy') {   // a voice chat: his words come back as an input transcript, Buddy's as an audio transcript

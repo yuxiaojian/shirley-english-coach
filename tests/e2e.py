@@ -33,6 +33,9 @@ def copy_poc(work):
     skip = shutil.ignore_patterns(".env", "logs", "recordings", ".tts_cache", "__pycache__")
     shutil.copytree(SERVER, work, dirs_exist_ok=True, ignore=skip)
     shutil.copytree(APP, work / "app", dirs_exist_ok=True)
+    shutil.copytree(HERE.parent / "register" / "app", work / "register-app", dirs_exist_ok=True)  # the laptop register page
+
+
 FAILS = []
 
 

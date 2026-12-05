@@ -135,3 +135,12 @@ he speaks Chinese, Buddy answers in simple English.
   a trusted adult; never asks him to keep secrets from his parents; says he's a computer helper if asked; no
   shopping, links or other apps.
 - Only the **text** of his chats is kept, on the phone. No audio is recorded for Buddy.
+
+## Register practice (laptop, built 2026-12-04)
+
+A separate page for the laptop, not part of the phone app: `register/` (requirements, how it works, layout format).
+The customer talks; she rings the order up on an on-screen copy of her work register (the layout is private) and
+presses Done, or the customer says goodbye. The review shows "m/t 一致", each line side by side with ✓ or "check",
+the customer's words with replay and slow replay, the meaning in English and 中文, the right button, one tip, and the
+transcript. No scores or timers. Words are hidden during the visit unless she ticks "Show words"; a Text-only mode
+shows the order in writing for practising the buttons alone.

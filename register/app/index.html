@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register practice · 收银练习</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #eceae5; --panel: #fbfbfa; --line: #c9ccd3; --ink: #23252a; --ink-2: #5d626c; --ink-3: #9aa0aa;
+    --green: #2f7d5b; --red: #b5523b; --amber: #9a6b12;
+    --c-b: #dcebf7; --c-p: #e6e1f5; --c-c: #f8ecd4; --c-y: #fbefb5; --c-o: #f7ddd0; --c-m: #d5efe5; --c-l: #eef0c4;
+    --c-s: #e3e8f0; --c-w: #f1f2f4;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+  button { font: inherit; color: inherit; }
+  html, body { overflow-x: hidden; }
+  #app { width: 100%; height: 100vh; min-height: 720px; max-width: 1500px; margin: 0 auto; padding: 10px 16px 12px;
+         display: grid; grid-template-rows: auto auto auto 1fr; gap: 8px; }
+
+  /* the counter: the customer, the visit controls */
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+  .bar h1 { font-size: 17px; margin: 0 10px 0 0; letter-spacing: .02em; white-space: nowrap; }
+  .bar select, .bar label { font-size: 13px; color: var(--ink-2); }
+  .bar label { white-space: nowrap; }
+  .bar select { max-width: 130px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .bar .sp { flex: 1; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 14px; }
+  .btn:focus-visible, .key:focus-visible { outline: 3px solid #6b8fd6; outline-offset: 1px; }
+  .btn.go { background: var(--green); color: #fff; border-color: var(--green); }
+  .btn.done { background: #2d3a4e; color: #fff; border-color: #2d3a4e; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .counter { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line);
+             border-radius: 10px; padding: 8px 14px; min-height: 48px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ink-3); flex: none; }
+  .counter[data-s="customer"] .dot { background: #d08a1f; animation: pulse 1s infinite; }
+  .counter[data-s="listening"] .dot, .counter[data-s="hearing"] .dot { background: var(--green); }
+  .counter[data-s="hearing"] .dot { animation: pulse .6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  #status { font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+  #words { flex: 1; min-width: 0; white-space: nowrap; font-size: 16px; line-height: 1.35; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+  #words.hiddenw { color: var(--ink-3); font-size: 13px; }
+  #words .say { font-size: 15px; }
+
+  /* the register, as on the printout */
+  .tabs { display: flex; gap: 8px; }
+  .tab { min-width: 92px; padding: 10px 14px; border: 1px solid #a9adb6; border-radius: 6px; background: var(--c-w); cursor: pointer; font-size: 14px; }
+  .tab.c-m { background: var(--c-m); }
+  .tab.sel { font-weight: 700; box-shadow: inset 0 -3px 0 #4a6fa5; }
+  .tab.off { color: var(--ink-2); }
+  .main { position: relative; display: grid; grid-template-columns: 250px minmax(0, 1fr) 112px; grid-template-rows: 1fr auto auto; gap: 8px; min-height: 0; }
+  .order { grid-column: 1; grid-row: 1 / 4; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
+  .order h2 { font-size: 14px; margin: 0; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); letter-spacing: .04em; }
+  #lines { flex: 1; overflow: auto; padding: 6px 0; }
+  .ln { padding: 5px 12px; cursor: pointer; font-size: 14px; border-left: 4px solid transparent; }
+  .ln.sel { background: #e7eefb; border-left-color: #4a6fa5; }
+  .ln .hd { font-weight: 600; }
+  .ln .hd .draft { color: var(--ink-3); font-weight: 400; }
+  .ln .md { padding: 2px 0 2px 16px; color: var(--ink-2); font-size: 13px; border-radius: 4px; }
+  .ln .md.sel { background: #cfdcf5; color: var(--ink); }
+  .empty-order { color: var(--ink-3); font-size: 13px; padding: 10px 12px; }
+  .totals { padding: 8px 12px; font-size: 13px; color: var(--ink-2); border-top: 1px solid var(--line); }
+  .totals div { display: flex; justify-content: space-between; }
+  .totals .due { color: var(--ink); font-weight: 700; font-size: 14px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+  .here { display: flex; gap: 6px; padding: 0 12px 8px; }
+  .here button { flex: 1; padding: 8px 4px; border: 1px solid #a9adb6; border-radius: 6px; background: var(--c-m); cursor: pointer; font-size: 13px; }
+  .here button.on { background: #2f7d5b; color: #fff; border-color: #2f7d5b; }
+  .ops { display: flex; gap: 6px; padding: 0 12px 12px; }
+  .ops .btn { flex: 1; padding: 8px 4px; font-size: 13px; }
+  .grid { grid-column: 2; grid-row: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 0; overflow: auto; position: relative; }
+  .rows { display: grid; gap: 8px; height: 100%; min-height: 420px; }
+  .row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; min-height: 44px; }
+  .key { border: 1px solid #a3a8b3; border-radius: 7px; cursor: pointer; font-size: 13px; line-height: 1.2; padding: 4px 6px;
+         min-height: 44px; background: var(--c-w); word-break: break-word; }
+  .key:active { transform: translateY(1px); filter: brightness(.95); }
+  .key.on { outline: 3px solid #4a6fa5; outline-offset: -3px; font-weight: 700; }
+  .key.off { color: var(--ink-2); }
+  .c-b { background: var(--c-b); } .c-p { background: var(--c-p); } .c-c { background: var(--c-c); } .c-y { background: var(--c-y); }
+  .c-o { background: var(--c-o); } .c-m { background: var(--c-m); } .c-l { background: var(--c-l); } .c-s { background: var(--c-s); }
+  .c-w { background: var(--c-w); }
+  .c-g { background: #e4e6ea; } .c-d { background: #1f2a3c; color: #fff; border-color: #0f1622; }
+  .key.c-d.on { outline-color: #f0b429; } .key.c-d.off { color: #9aa6b8; }
+  .qrow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 10px; }
+  .bhead { font-size: 13px; color: var(--ink-2); margin: 0 2px 8px; display: flex; gap: 10px; align-items: center; }
+  .bhead b { color: var(--ink); }
+  .fld.cur .v { border-color: #4a6fa5; box-shadow: 0 0 0 2px #cfdcf5; }
+  .fld .chk { display: inline-block; width: 14px; height: 14px; border: 1px solid #a9adb6; border-radius: 3px; background: #fff; vertical-align: -2px; margin-right: 4px; text-align: center; line-height: 12px; font-size: 11px; }
+  .leftbtns { display: flex; gap: 6px; padding: 0 12px 8px; }
+  .leftbtns .btn { flex: 1; padding: 6px 4px; font-size: 12px; color: var(--ink-2); }
+  .builder h3 { font-size: 13px; margin: 6px 2px; color: var(--ink-2); font-weight: 600; }
+  .builder .row { margin-bottom: 6px; gap: 6px; }
+  .builder .key { min-height: 36px; font-size: 12.5px; padding: 2px 4px; }
+  .builder .qrow { margin-bottom: 6px; } .builder .qrow .key { min-height: 34px; }
+  .builder .rows { min-height: 0; height: auto; gap: 0; }
+  .pumps { display: flex; gap: 6px; align-items: center; margin: 0 0 10px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+  .pumps .key { min-width: 44px; min-height: 36px; }
+  .fields { grid-column: 3; grid-row: 1 / 2; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+  .fld { all: unset; cursor: pointer; display: block; font-size: 12px; color: var(--ink-2); }
+  .fld:focus-visible { outline: 2px solid #6b8fd6; }
+  .fld .v { display: block; margin-top: 2px; min-height: 24px; border: 1px solid #a9adb6; border-radius: 4px; background: #fff;
+            padding: 3px 4px; color: var(--ink); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .fld .v .std { color: var(--ink-3); }
+  .cats, .funcs { grid-column: 2; }
+  .cats { grid-row: 2; } .funcs { grid-row: 3; }
+  .cats, .funcs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .cats .key { background: var(--c-w); min-height: 38px; font-size: 14px; }
+  .cats .key.sel { font-weight: 700; background: var(--c-b); outline: 2px solid #8fb0d8; outline-offset: -2px; }
+  .funcs .key { background: #e3e8f2; min-height: 40px; }
+
+  /* review and history: over the register */
+  .sheet { position: absolute; inset: 0; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+           overflow: auto; padding: 18px 24px 30px; box-shadow: 0 10px 40px rgba(0,0,0,.12); }
+  .sheet h2 { margin: 0 0 4px; font-size: 20px; }
+  .sheet .sub { color: var(--ink-2); font-size: 14px; margin-bottom: 14px; }
+  .sheet h3 { font-size: 15px; margin: 22px 0 8px; }
+  .sheet .actions { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .pair { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; overflow: hidden; }
+  .pair > .ph { background: #f1f3f6; padding: 8px 12px; font-size: 14px; display: flex; justify-content: space-between; gap: 12px; }
+  .pair > .ph b { font-weight: 600; }
+  .pair.missing > .ph { background: #fbeee9; } .pair.extra > .ph { background: #fbf3df; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.cmp th, table.cmp td { text-align: left; padding: 6px 12px; border-top: 1px solid #eceef2; vertical-align: top; }
+  table.cmp th { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+  table.cmp td.k { color: var(--ink-2); width: 150px; }
+  .ok { color: var(--green); font-weight: 700; }
+  .chk { color: var(--red); font-weight: 700; }
+  tr.diff td { background: #fff8f5; }
+  .why { font-size: 13px; color: var(--ink-2); padding: 0 12px 10px 162px; }
+  .why .q { color: var(--ink); font-style: italic; }
+  .why .changed { color: var(--amber); }
+  .mini { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 2px 8px; margin-left: 6px; cursor: pointer; font-size: 12px; }
+  .terms li, .tx li { margin: 6px 0; font-size: 14px; }
+  .tx { list-style: none; padding: 0; }
+  .tx .who { display: inline-block; width: 92px; color: var(--ink-2); font-size: 12px; }
+  .tip { background: #eef6f1; border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+  .hist { list-style: none; padding: 0; margin: 0; }
+  .hist li { display: flex; gap: 14px; align-items: center; padding: 8px 4px; border-bottom: 1px solid #eceef2; font-size: 14px; cursor: pointer; }
+  .hist li:hover { background: #f4f6f9; }
+  .hist .when { width: 150px; color: var(--ink-2); }
+  #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: #2d3a4e; color: #fff; padding: 10px 18px;
+           border-radius: 8px; font-size: 14px; z-index: 20; max-width: 80vw; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar">
+    <h1 id="title">REGISTER PRACTICE</h1>
+    <label>级别 · Level <select id="level">
+      <option value="easy">简单 · Easy</option><option value="normal">普通 · Normal</option><option value="hard">困难 · Hard</option>
+    </select></label>
+    <label>顾客 · Customer <select id="type">
+      <option value="any">随机 · Any</option>
+      <option value="regular">常规 · Regular</option>
+      <option value="nickname">昵称 · Nicknames</option>
+      <option value="group">帮朋友点 · For a friend</option>
+      <option value="unsure">不熟悉菜单 · Unsure</option>
+      <option value="modifiers">多定制 · Lots of changes</option>
+      <option value="refill">续杯 / 水 · Refill or water</option>
+    </select></label>
+    <label>方式 · Mode <select id="mode">
+      <option value="voice">语音 · Voice</option><option value="text">文字 · Text only</option>
+    </select></label>
+    <label>声音 · Voice <select id="voice"><option value="">随机 · Random</option></select></label>
+    <label>语速 · Speed <select id="speed">
+      <option value="">按级别 · By level</option>
+      <option value="0.8">0.8× 慢 · Slow</option><option value="0.9">0.9×</option><option value="1.0">1.0× 正常 · Normal</option>
+      <option value="1.1">1.1×</option><option value="1.2">1.2× 快 · Fast</option>
+    </select></label>
+    <span class="sp"></span>
+    <label><input type="checkbox" id="show-words"> 显示文字 · Words</label>
+    <label><input type="checkbox" id="headset"> 耳机 · Headset</label>
+    <button class="btn" id="btn-history">记录 · History</button>
+  </div>
+  <div class="counter" id="counter" data-s="idle">
+    <span class="dot"></span>
+    <span id="status"></span>
+    <span id="words"></span>
+    <button class="btn go" id="btn-start">开始 · Start a visit</button>
+    <button class="btn done" id="btn-done" disabled>完成 · Done</button>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="main" id="main">
+    <section class="order">
+      <h2>ORDER</h2>
+      <div id="lines"></div>
+      <div class="totals">
+        <div><span>Subtotal</span><span>$0.00</span></div>
+        <div><span>Discounts</span><span>$0.00</span></div>
+        <div><span>Tax</span><span>$0.00</span></div>
+        <div class="due"><span>TOTAL DUE</span><span>$0.00</span></div>
+      </div>
+      <div class="here"><button id="for-here">For Here</button><button id="to-go">To Go</button></div>
+      <div class="leftbtns" id="leftbtns"></div>
+      <div class="ops"><button class="btn" id="btn-void">删除 · Void</button><button class="btn" id="btn-clear">清空 · Clear</button></div>
+    </section>
+    <section class="grid" id="grid"></section>
+    <section class="fields" id="fields"></section>
+    <div class="cats" id="cats"></div>
+    <div class="funcs" id="funcs"></div>
+    <section class="sheet" id="review" hidden></section>
+    <section class="sheet" id="history" hidden></section>
+  </div>
+</div>
+<div id="toast" hidden></div>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('register.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('register.' + k, JSON.stringify(v)); } catch {} },
+  };
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 3800); }
+
+  const NOT_PRACTICE = '练习模式不用这个 · Not in practice mode';
+  const CONN_ERR = '暂时连不上，请稍后再试。 · Couldn’t reach the customer. Try again soon.';
+  const NO_TOKEN_MSG = '需要设备密钥，请联系管理员设置。 · This laptop isn’t set up yet. Ask whoever set it up for you.';
+  async function api(path, opts = {}) {
+    const r = await fetch(path, opts);
+    if (r.status === 401) { toast(NO_TOKEN_MSG); throw new Error(NO_TOKEN_MSG); }
+    return r;
+  }
+
+  // ---------- the layout (the private one if the server has it, else the generic sample) ----------
+  let L = null, CFG = {};
+  const R = {};   // recipes by item name: defaults for the check
+  let ITEMS = [], FOODS = [], MILKS = [], SYRUPS = [], CUSTOM = [], BASES = [], QUALS = [], FOOD_MODS = [], INACTIVE = new Set(), ACT = {};
+  const parseCell = (s) => { const i = s.lastIndexOf(':'); return i > 0 && s.length - i === 2 ? { label: s.slice(0, i), color: s.slice(i + 1) } : { label: s, color: 'w' }; };
+  const labels = (rows) => (rows || []).flat().filter(Boolean).map((s) => parseCell(s).label);
+  function useLayout(lay) {
+    L = lay; ACT = lay.actions || {}; INACTIVE = new Set(lay.inactive || []);
+    ITEMS = Object.entries(lay.pages).filter(([p]) => p !== lay.size_page).flatMap(([, rows]) => labels(rows)).filter((x) => !INACTIVE.has(x));
+    const B = lay.builder || {}, SUB = lay.submenus || {};
+    FOODS = labels(lay.food); FOOD_MODS = labels([lay.food_mods || []]);
+    MILKS = labels((B.Milk || {}).rows).filter((x) => !INACTIVE.has(x));
+    SYRUPS = labels((B.Syrup || {}).rows).filter((x) => !INACTIVE.has(x));
+    BASES = labels((B.Custom || {}).rows).filter((x) => !SUB[x] && !INACTIVE.has(x)).concat(Object.values(SUB).flatMap(labels));
+    QUALS = labels([(B.Custom || {}).qualifiers || []]).filter((q) => q !== 'Pumps');
+    CUSTOM = BASES.concat(QUALS.flatMap((q) => BASES.map((c) => q + ' ' + c)), FOOD_MODS);
+    Object.values(ACT).forEach((a) => { if (a.custom && !CUSTOM.includes(a.custom)) CUSTOM.push(a.custom); });
+    for (const o of lay.orderable || []) R[o.item] = o;
+    $('title').textContent = lay.title || 'REGISTER PRACTICE';
+  }
+  const actVals = (key) => [...new Set(Object.values(ACT).map((a) => a[key]).filter((v) => typeof v === 'string'))];
+
+  // ---------- the register's state: the lines being rung up ----------
+  const newDrink = (item = '') => ({ type: 'drink', item, size: '', iced: false, decaf: '', shots: null, roast: '', shot_style: '', milk: '', syrups: [], custom: [] });
+  const reg = { lines: [], sel: -1, selMod: null, toGo: null, page: '', frozen: false, activeSyrup: '', bpage: 'Syrup', q: '', pumpFor: '', sub: '' };
+  function resetRegister() { Object.assign(reg, { lines: [], sel: -1, selMod: null, toGo: null, frozen: false, activeSyrup: '', page: L.size_page, bpage: 'Syrup', q: '', pumpFor: '', sub: '' }); render(); }
+  const selected = () => reg.lines[reg.sel] || null;
+  function curDrink() {   // modifiers go to the selected drink; with none (or after Next Drink) a new drink line starts
+    const l = selected();
+    if (l && l.type === 'drink') return l;
+    const d = newDrink(); reg.lines.push(d); reg.sel = reg.lines.length - 1; reg.selMod = null; return d;
+  }
+  const isEmptyDraft = (l) => l.type === 'drink' && !l.item && !l.size && !l.iced && !l.decaf && l.shots == null && !l.roast
+    && !l.shot_style && !l.milk && !l.syrups.length && !l.custom.length;
+
+  function shotsFor(r, size, iced) {
+    if (!r || !r.shots) return null;
+    const v = (iced && r.iced_shots && r.iced_shots[size]) || r.shots[size] || r.shots[''];
+    return v == null ? null : v;
+  }
+  function pumpsFor(r, size, iced, recipeSyrup) {
+    if (recipeSyrup && r && r.pumps) { const v = (iced && r.iced_pumps && r.iced_pumps[size]) || r.pumps[size]; if (v) return v; }
+    return (iced && L.default_iced_pumps && L.default_iced_pumps[size]) || (L.default_pumps || {})[size] || null;
+  }
+
+  function tap(fn) {
+    if (reg.frozen) return toast('这一单已经完成。点「开始」接待下一位。 · This order is closed. Press Start for the next customer.');
+    fn(); render();
+  }
+  function tapItem(name) {
+    const l = selected();
+    if (l && l.type === 'drink' && !l.item) l.item = name;
+    else { reg.lines.push(newDrink(name)); reg.sel = reg.lines.length - 1; }
+    reg.selMod = null;
+  }
+  function tapFood(name) { reg.lines.push({ type: 'food', item: name, custom: [] }); reg.sel = reg.lines.length - 1; reg.selMod = null; }
+  function tapAction(label) {
+    const a = ACT[label]; if (!a) return;
+    const l = curDrink();
+    if (a.iced) l.iced = !l.iced;
+    if (a.roast) l.roast = l.roast === a.roast ? '' : a.roast;
+    if (a.decaf) l.decaf = l.decaf === a.decaf ? '' : a.decaf;
+    if (a.shot_style) l.shot_style = l.shot_style === a.shot_style ? '' : a.shot_style;
+    if (a.size) l.size = a.size;
+    if (a.shots) l.shots = l.shots === a.shots ? null : a.shots;
+    if (a.more_shots) l.shots = Math.min(8, Math.max(l.shots == null ? (shotsFor(R[l.item], l.size, l.iced) || 0) : l.shots, 4) + 1);
+    if (a.custom) toggle(l.custom, a.custom);
+  }
+  const toggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
+  function tapMilk(m) { const l = curDrink(); l.milk = l.milk === m ? '' : m; }
+  // Syrup page: a qualifier key (No / Sub / Pumps / Extra / Light) applies to the next syrup tapped, as on the register.
+  function tapQual(q) { reg.q = reg.q === q ? '' : q; reg.pumpFor = ''; }
+  function tapSyrup(s) {
+    const l = curDrink(), q = reg.q; reg.q = '';
+    const recipe = ((R[l.item] || {}).syrups || []).map((x) => x.name);
+    if (q === 'Sub') {   // replace the drink's own syrup: "no <recipe syrup>" plus this one
+      for (const r of recipe) if (r !== s) { l.syrups = l.syrups.filter((x) => x.name !== r); l.syrups.push({ name: r, pumps: null, q: 'No' }); }
+    }
+    let e = l.syrups.find((x) => x.name === s);
+    if (!e) { e = { name: s, pumps: null, q: '' }; l.syrups.push(e); }
+    e.q = q === 'No' || q === 'Light' || q === 'Extra' ? q : '';
+    if (e.q) e.pumps = null;
+    reg.activeSyrup = s; reg.pumpFor = q === 'Pumps' ? s : '';
+  }
+  function tapPumps(n) {
+    const l = selected(); const s = l && l.type === 'drink' && l.syrups.find((x) => x.name === reg.pumpFor);
+    if (!s) return toast('先按 Pumps，再选糖浆 · Press Pumps, then a syrup');
+    s.pumps = n; s.q = ''; reg.pumpFor = '';
+  }
+  function tapCustom(c) {   // Custom page: No / Extra / Light make "No Ice", "Light Ice"…; Sub isn't used here
+    if (L.submenus && L.submenus[c]) { reg.sub = reg.sub === c ? '' : c; return; }
+    const l = selected() || curDrink(), q = reg.q && reg.q !== 'Sub' ? reg.q : ''; reg.q = '';
+    const name = q ? q + ' ' + c : c;
+    const same = (x) => x === c || QUALS.some((k) => x === k + ' ' + c);
+    const had = q ? l.custom.includes(name) : l.custom.some(same);
+    l.custom = l.custom.filter((x) => !same(x));
+    if (!had) l.custom.push(name);
+  }
+  function tapFoodMod(m) {
+    const l = selected(); if (!l || l.type !== 'food') return toast('先选一个食品 · Select a food line first');
+    const other = FOOD_MODS.filter((x) => x !== m); l.custom = l.custom.filter((x) => !other.includes(x)); toggle(l.custom, m);
+  }
+  function addShot() { const l = curDrink(); l.shots = Math.min(8, (l.shots == null ? (shotsFor(R[l.item], l.size, l.iced) || 0) : l.shots) + 1); }
+  function copyDrink() { const l = selected(); if (!l) return toast('先选一行 · Select a line first'); reg.lines.push(clone(l)); reg.sel = reg.lines.length - 1; reg.selMod = null; }
+  function nextDrink() { reg.sel = -1; reg.selMod = null; reg.activeSyrup = ''; reg.q = ''; reg.pumpFor = ''; }
+  function voidSel() {
+    const l = selected(); if (!l) return toast('先选一行 · Select a line first');
+    const k = reg.selMod;
+    if (!k) { reg.lines.splice(reg.sel, 1); reg.sel = reg.lines.length - 1; return; }   // like the register: the last line stays selected
+    if (k.startsWith('syrup:')) l.syrups = l.syrups.filter((s) => s.name !== k.slice(6));
+    else if (k.startsWith('custom:')) l.custom = l.custom.filter((c) => c !== k.slice(7));
+    else if (k === 'shots') l.shots = null;
+    else l[k] = '';
+    reg.selMod = null;
+  }
+
+  const syrupText = (s) => s.q ? s.q + ' ' + s.name : (s.pumps ? s.pumps + ' ' : '') + s.name;
+  const shotsLabel = (n) => ({ 1: 'Single', 2: 'Double', 3: 'Triple', 4: 'Quad' })[n] || `${n} Shots`;
+  const headline = (l) => l.type === 'food' ? l.item : [l.size, l.iced ? 'Iced' : '', l.item].filter(Boolean).join(' ');
+  function modRows(l) {
+    const out = [];
+    if (l.type === 'drink') {
+      if (l.decaf) out.push(['decaf', l.decaf]);
+      if (l.roast) out.push(['roast', l.roast]);
+      if (l.shots != null) out.push(['shots', shotsLabel(l.shots)]);
+      if (l.shot_style) out.push(['shot_style', l.shot_style]);
+      if (l.milk) out.push(['milk', l.milk + ' Milk']);
+      l.syrups.forEach((s) => out.push(['syrup:' + s.name, syrupText(s)]));
+    }
+    l.custom.forEach((c) => out.push(['custom:' + c, c]));
+    return out;
+  }
+
+  // ---------- drawing the register ----------
+  function render() { renderTabs(); renderGrid(); renderCats(); renderFuncs(); renderOrder(); renderFields(); renderLeft(); }
+  function renderLeft() {
+    const box = $('leftbtns'); if (box.childNodes.length || !(L.left_buttons || []).length) return;
+    for (const t of L.left_buttons) { const b = el('button', 'btn', t); b.addEventListener('click', () => toast(NOT_PRACTICE)); box.appendChild(b); }
+  }
+  function renderTabs() {
+    const box = $('tabs'); box.replaceChildren();
+    const inactive = new Set(L.inactive_tabs || []);
+    for (const t of L.top_tabs) {
+      const b = el('button', 'tab' + (L.tab_colors && L.tab_colors[t] ? ' c-' + L.tab_colors[t] : ''), t);
+      const sel = (t === 'Food' && reg.page === 'Food') || (t === 'Drink Builder' && reg.page === 'Drink Builder')
+        || (t === 'Order' && reg.page !== 'Food' && reg.page !== 'Drink Builder');
+      if (sel) b.classList.add('sel');
+      if (inactive.has(t)) { b.classList.add('off'); b.addEventListener('click', () => toast(NOT_PRACTICE)); }
+      else b.addEventListener('click', () => { reg.page = t === 'Order' ? L.size_page : t; if (t === 'Drink Builder') { reg.q = ''; reg.pumpFor = ''; } render(); });
+      box.appendChild(b);
+    }
+  }
+  function isOn(label) {
+    const l = selected(); if (!l || l.type !== 'drink') return false;
+    const a = ACT[label]; if (!a) return l.item === label;
+    return (a.iced && l.iced) || (a.size && l.size === a.size) || (a.roast && l.roast === a.roast) || (a.decaf && l.decaf === a.decaf)
+      || (a.shot_style && l.shot_style === a.shot_style) || (a.shots && l.shots === a.shots) || (a.custom && l.custom.includes(a.custom)) || false;
+  }
+  function keyButton(label, color, onTap, on) {
+    const b = el('button', 'key c-' + color, label); b.dataset.key = label;
+    if (on) b.classList.add('on');
+    if (INACTIVE.has(label)) { b.classList.add('off'); b.addEventListener('click', () => toast(NOT_PRACTICE)); }
+    else b.addEventListener('click', () => tap(() => onTap(label)));
+    return b;
+  }
+  function rowsBox(rows, onTap, onFn, minRows) {
+    const box = el('div', 'rows'); box.style.gridTemplateRows = `repeat(${Math.max(rows.length, minRows || 0)}, 1fr)`;
+    for (const r of rows) {
+      const row = el('div', 'row');
+      for (let i = 0; i < 6; i++) {
+        const s = r[i];
+        if (!s) { row.appendChild(el('span')); continue; }
+        const c = parseCell(s); row.appendChild(keyButton(c.label, c.color, onTap, onFn ? onFn(c.label) : false));
+      }
+      box.appendChild(row);
+    }
+    return box;
+  }
+  function renderGrid() {
+    const g = $('grid'); g.replaceChildren(); g.dataset.page = reg.page;
+    if (reg.page === 'Drink Builder') return renderBuilder(g);
+    if (reg.page === 'Food') {
+      const f = selected(); const fm = f && f.type === 'food' ? f : null;
+      g.appendChild(rowsBox((L.food || []).concat(FOOD_MODS.length ? [[], (L.food_mods || [])] : []), (x) => FOOD_MODS.includes(x) ? tapFoodMod(x) : tapFood(x),
+        (x) => !!fm && (FOOD_MODS.includes(x) ? fm.custom.includes(x) : false), 7));
+      return;
+    }
+    const sizePage = reg.page === L.size_page;
+    g.appendChild(rowsBox(L.pages[reg.page] || [], sizePage ? tapAction : tapItem, isOn, 7));
+  }
+  function renderBuilder(g) {
+    const box = el('div', 'builder'); const l = selected(); const d = l && l.type === 'drink' ? l : null;
+    const bp = reg.bpage, page = (L.builder || {})[bp] || { rows: [] };
+    box.title = '右边的 Syrup / Milk / Custom 切换页面 · Switch pages with Syrup / Milk / Custom on the right';
+    if ((page.qualifiers || []).length) {
+      const qr = el('div', 'qrow');
+      for (let i = 0; i < 6; i++) {
+        const s = page.qualifiers[i]; if (!s) { qr.appendChild(el('span')); continue; }
+        const c = parseCell(s); const b = el('button', 'key c-' + c.color, c.label); b.dataset.q = c.label;
+        if (reg.q === c.label) b.classList.add('on');
+        if (bp === 'Custom' && c.label === 'Sub') { b.classList.add('off'); b.addEventListener('click', () => toast(NOT_PRACTICE)); }
+        else b.addEventListener('click', () => tap(() => tapQual(c.label)));
+        qr.appendChild(b);
+      }
+      box.appendChild(qr);
+    }
+    if (bp === 'Syrup' && reg.pumpFor) {   // the number pad after Pumps + a syrup
+      const p = el('div', 'pumps'); p.appendChild(el('span', '', `泵数 · Pumps of ${reg.pumpFor}:`));
+      for (let n = 1; n <= 12; n++) { const b = el('button', 'key c-c', String(n)); b.dataset.pumps = String(n); b.addEventListener('click', () => tap(() => tapPumps(n))); p.appendChild(b); }
+      box.appendChild(p);
+    }
+    const onFn = bp === 'Milk' ? (m) => !!d && d.milk === m
+      : bp === 'Syrup' ? (s) => !!d && d.syrups.some((x) => x.name === s)
+      : (c) => reg.sub === c || (!!l && l.custom.some((x) => x === c || QUALS.some((k) => x === k + ' ' + c)));
+    const onTap = bp === 'Milk' ? tapMilk : bp === 'Syrup' ? tapSyrup : tapCustom;
+    if (bp === 'Custom' && reg.sub && L.submenus && L.submenus[reg.sub]) {   // a sub-page (Cold Foams…) opens in place
+      const back = el('button', 'key c-d', '← ' + reg.sub); back.dataset.back = '1';
+      back.addEventListener('click', () => { reg.sub = ''; render(); });
+      const r0 = el('div', 'qrow'); r0.appendChild(back); box.appendChild(r0);
+      box.appendChild(rowsBox(L.submenus[reg.sub], tapCustom, (c) => !!l && l.custom.some((x) => x === c || QUALS.some((k) => x === k + ' ' + c)), 0));
+    } else box.appendChild(rowsBox(page.rows || [], onTap, onFn, 0));
+    g.appendChild(box);
+  }
+  function renderCats() {
+    const box = $('cats'); box.replaceChildren();
+    for (const c of L.categories) {
+      const b = el('button', 'key' + (reg.page === c ? ' sel' : ''), c); b.dataset.cat = c;
+      b.addEventListener('click', () => { reg.page = c; render(); }); box.appendChild(b);
+    }
+  }
+  function renderFuncs() {
+    const box = $('funcs'); box.replaceChildren();
+    const fn = { 'Copy Drink': copyDrink, 'Add Shot': addShot, 'Next Drink': nextDrink };
+    const off = new Set(L.inactive_functions || []);
+    for (const f of L.functions) {
+      const b = el('button', 'key', f); b.dataset.fn = f;
+      if (off.has(f) || !fn[f]) { b.classList.add('off'); b.addEventListener('click', () => toast(NOT_PRACTICE)); }
+      else b.addEventListener('click', () => tap(fn[f]));
+      box.appendChild(b);
+    }
+  }
+  function renderOrder() {
+    const box = $('lines'); box.replaceChildren();
+    if (!reg.lines.length) box.appendChild(el('div', 'empty-order', '还没有点单 · No items yet'));
+    reg.lines.forEach((l, i) => {
+      const d = el('div', 'ln' + (i === reg.sel && !reg.selMod ? ' sel' : '')); d.dataset.i = String(i);
+      const hd = el('div', 'hd', headline(l));
+      if (l.type === 'drink' && !l.item) hd.appendChild(el('span', 'draft', (headline(l) ? ' ' : '') + '（选饮品 · pick a drink）'));
+      d.appendChild(hd);
+      d.addEventListener('click', () => { reg.sel = i; reg.selMod = null; render(); });
+      for (const [k, t] of modRows(l)) {
+        const m = el('div', 'md' + (i === reg.sel && reg.selMod === k ? ' sel' : ''), '+ ' + t); m.dataset.mod = k;
+        m.addEventListener('click', (e) => { e.stopPropagation(); reg.sel = i; reg.selMod = k; render(); });
+        d.appendChild(m);
+      }
+      box.appendChild(d);
+    });
+    $('for-here').classList.toggle('on', reg.toGo === false);
+    $('to-go').classList.toggle('on', reg.toGo === true);
+  }
+  function renderFields() {
+    const box = $('fields'); box.replaceChildren();
+    const l = selected(); const d = l && l.type === 'drink' ? l : null; const r = d ? R[d.item] : null;
+    const iced = d && (d.iced || (r && r.temp === 'iced'));
+    const val = {
+      Iced: d && d.iced ? 'Iced' : '',
+      Decaf: d ? d.decaf : '',
+      Shots: d ? (d.shots != null ? String(d.shots) : [shotsFor(r, d.size, iced), 'std']) : '',
+      Size: d ? d.size : '',
+      Syrup: d ? d.syrups.map(syrupText).join(', ') : '',
+      Milk: d ? (d.milk || (r && r.milk ? [r.milk, 'std'] : '')) : '',
+      Custom: l ? l.custom.join(', ') : '',
+      Drink: l ? l.item : '',
+    };
+    for (const f of L.drink_fields) {
+      const b = el('button', 'fld', f); b.dataset.field = f;
+      if (f === 'Iced') { b.textContent = ''; b.append(el('span', 'chk', d && d.iced ? '✓' : ''), 'Iced'); b.addEventListener('click', () => tap(() => tapAction('Iced'))); box.appendChild(b); continue; }
+      const v = el('span', 'v'); const x = val[f];
+      if (Array.isArray(x)) { if (x[0] != null) v.appendChild(el('span', 'std', String(x[0]))); } else v.textContent = x || '';
+      b.appendChild(v);
+      const sub = ['Syrup', 'Milk', 'Custom'].includes(f);
+      if (sub && reg.page === 'Drink Builder' && reg.bpage === f) b.classList.add('cur');
+      b.addEventListener('click', () => {
+        if (sub) { reg.page = 'Drink Builder'; reg.bpage = f; reg.q = ''; reg.pumpFor = ''; reg.sub = ''; }
+        else if (f !== 'Drink') reg.page = L.size_page;
+        render();
+      });
+      box.appendChild(b);
+    }
+  }
+  $('for-here').addEventListener('click', () => tap(() => { reg.toGo = reg.toGo === false ? null : false; }));
+  $('to-go').addEventListener('click', () => tap(() => { reg.toGo = reg.toGo === true ? null : true; }));
+  $('btn-void').addEventListener('click', () => tap(voidSel));
+  $('btn-clear').addEventListener('click', () => tap(() => { reg.lines = []; reg.sel = -1; reg.selMod = null; reg.toGo = null; }));
+
+  // ---------- the check: what the customer ordered vs what was rung up ----------
+  const FIELDS = ['item', 'size', 'iced', 'milk', 'syrups', 'shots', 'decaf', 'roast', 'shot_style', 'custom'];
+  const FIELD_NAMES = { item: '品项 · Item', size: '杯型 · Size', iced: '冰 / 热 · Iced', milk: '奶 · Milk', syrups: '糖浆 · Syrup',
+    shots: '浓缩 · Shots', decaf: '低因 · Decaf', roast: '烘焙 · Roast', shot_style: '萃取 · Shot style', custom: '定制 · Custom',
+    to_go: '堂食 / 外带 · For here / To go' };
+  function effective(l) {   // the drink as made: unsaid fields take the recipe's standard (2% milk, the usual pumps and shots)
+    const r = R[l.item] || {};
+    if (l.type === 'food') return { item: l.item, custom: [...l.custom].sort().join(', ') };
+    const iced = r.temp === 'iced' ? true : !!l.iced;
+    const syr = new Map();   // name -> "3", "Light", "Extra" (No removes it)
+    for (const s of r.syrups || []) syr.set(s.name, pumpsFor(r, l.size, iced, true));
+    for (const s of l.syrups || []) {
+      if (s.q === 'No') { syr.delete(s.name); continue; }
+      syr.set(s.name, s.q ? s.q : s.pumps != null ? s.pumps : (syr.has(s.name) ? syr.get(s.name) : pumpsFor(r, l.size, iced, false)));
+    }
+    const shots = l.shots != null ? l.shots : shotsFor(r, l.size, iced);
+    return { item: l.item, size: l.size || '', iced, milk: l.milk || r.milk || '',
+      syrups: [...syr].sort((a, b) => a[0].localeCompare(b[0])).map(([n, p]) => (p ? p + ' ' : '') + n).join(', '),
+      shots: shots == null ? '' : String(shots), decaf: l.decaf || '', roast: l.roast || '', shot_style: l.shot_style || '',
+      custom: [...(l.custom || [])].sort().join(', ') };
+  }
+  function relevant(f, w, g, ew, eg) {   // a field counts if the two differ, or either side asked for something
+    if (f === 'item' || ew[f] !== eg[f]) return true;
+    if (w.type === 'food') return !!ew.custom;
+    const r = R[w.item] || {};
+    if (f === 'size') return !!((r.sizes && r.sizes.length) || w.size);
+    if (f === 'iced') return r.temp === 'both';
+    const said = (l) => !!l && (Array.isArray(l[f]) ? l[f].length > 0 : l[f] != null && l[f] !== '');
+    return said(w) || said(g);
+  }
+  function compareLines(w, g) {
+    const ew = effective(w), eg = g ? effective(g) : effective(w.type === 'food' ? { type: 'food', item: '', custom: [] } : newDrink(''));
+    const out = [];
+    for (const f of w.type === 'food' ? ['item', 'custom'] : FIELDS) {
+      if (!relevant(f, w, g, ew, eg)) continue;
+      if (g && g.item !== w.item && f !== 'item' && !(Array.isArray(w[f]) ? w[f].length : f === 'iced' ? w.iced : w[f] != null && w[f] !== '')) continue;   // a wrong item: only what the customer asked for
+      out.push({ f, want: ew[f], got: g ? eg[f] : '', ok: !!g && ew[f] === eg[f] });
+    }
+    return out;
+  }
+  function pairScore(w, g) {
+    if (w.type !== g.type) return -1;
+    const fields = compareLines(w, g);
+    return (w.item === g.item ? 100 : 0) + fields.filter((x) => x.ok).length;
+  }
+  function check(truth, rung) {
+    const T = truth.lines, G = rung.lines.filter((l) => !isEmptyDraft(l));
+    let best = { score: -1, map: [] };
+    const used = new Array(G.length).fill(false);
+    (function search(i, map, score) {   // every one-to-one pairing (orders are short), keep the best
+      if (i === T.length) { if (score > best.score) best = { score, map: map.slice() }; return; }
+      map.push(-1); search(i + 1, map, score); map.pop();
+      for (let j = 0; j < G.length; j++) {
+        if (used[j]) continue;
+        const s = pairScore(T[i], G[j]); if (s < 0) continue;
+        used[j] = true; map.push(j); search(i + 1, map, score + s + 1); map.pop(); used[j] = false;
+      }
+    })(0, [], 0);
+    const pairs = [], missing = [];
+    best.map.forEach((j, i) => { if (j < 0) missing.push({ t: T[i], i, fields: compareLines(T[i], null) }); else pairs.push({ t: T[i], g: G[j], i, fields: compareLines(T[i], G[j]) }); });
+    const extra = G.filter((_, j) => !best.map.includes(j));
+    let m = 0, t = 0;
+    for (const p of pairs) { t += p.fields.length; m += p.fields.filter((x) => x.ok).length; }
+    for (const p of missing) t += p.fields.length;
+    t += extra.length;
+    let toGo = null;
+    if (truth.to_go === true || truth.to_go === false) { toGo = { want: truth.to_go, got: rung.to_go, ok: truth.to_go === rung.to_go }; t += 1; if (toGo.ok) m += 1; }
+    return { pairs, missing, extra, toGo, m, t };
+  }
+
+  // The customer's own report wins over the plan when they differ (the AI went off script): the barista heard what was said.
+  function sanitize(l) {
+    if (!l || typeof l !== 'object') return null;
+    const pick = (v, list) => { if (typeof v !== 'string' || !v) return ''; return list.find((x) => x.toLowerCase() === v.trim().toLowerCase()) || ''; };
+    if (l.type === 'food') { const item = pick(l.item, FOODS); return item ? { type: 'food', item, custom: (l.custom || []).map((c) => pick(c, CUSTOM)).filter(Boolean) } : null; }
+    const item = pick(l.item, ITEMS); if (!item) return null;
+    const d = newDrink(item);
+    d.size = pick(l.size, L.sizes || []); d.iced = l.iced === true; d.milk = pick(l.milk, MILKS);
+    d.decaf = pick(l.decaf, actVals('decaf')); d.roast = pick(l.roast, actVals('roast')); d.shot_style = pick(l.shot_style, actVals('shot_style'));
+    d.shots = Number.isInteger(l.shots) && l.shots >= 1 && l.shots <= 8 ? l.shots : null;
+    d.syrups = (Array.isArray(l.syrups) ? l.syrups : []).map((s) => ({ name: pick(s && s.name, SYRUPS), pumps: s && Number.isInteger(s.pumps) && s.pumps > 0 ? s.pumps : null,
+      q: s && ['Light', 'Extra', 'No'].includes(s.q) ? s.q : '' })).filter((s) => s.name);
+    d.custom = (Array.isArray(l.custom) ? l.custom : []).map((c) => pick(c, CUSTOM)).filter(Boolean);
+    return d;
+  }
+  function truthFrom(sc, done) {
+    const plan = { lines: sc.lines.map((l) => { const c = clone(l); delete c.for; return c; }), to_go: sc.to_go };
+    const truth = { lines: plan.lines, to_go: plan.to_go, changed: [], reported: !!done };
+    if (done && Array.isArray(done.lines)) {
+      const rep = done.lines.map(sanitize).filter(Boolean);
+      if (rep.length) {
+        const c = check(plan, { lines: rep, to_go: plan.to_go });
+        if (c.m !== c.t || rep.length !== plan.lines.length) {
+          truth.lines = rep;
+          const back = check({ lines: rep, to_go: null }, { lines: plan.lines, to_go: null });   // what differs from the plan
+          for (const p of back.pairs) for (const x of p.fields) if (!x.ok) truth.changed.push(rep.indexOf(p.t) + ':' + x.f);
+          for (const p of back.missing) truth.changed.push(rep.indexOf(p.t) + ':item');
+        }
+      }
+    }
+    if (done && (done.to_go === true || done.to_go === false)) { if (done.to_go !== plan.to_go) truth.changed.push('to_go'); truth.to_go = done.to_go; }
+    else if (done && done.to_go === null && (sc.held_back || []).includes('to_go')) truth.to_go = null;
+    return truth;
+  }
+
+  // ---------- the scenario: the order the customer will place, built from the layout before the visit ----------
+  function drinkLine(o, level, nMods, forWho) {
+    const l = newDrink(o.item);
+    l.size = o.sizes && o.sizes.length ? rnd(o.sizes) : '';
+    l.iced = o.temp === 'iced';
+    l.for = forWho || '';
+    const opts = shuffle((o.mods || []).slice().concat(o.temp === 'both' ? ['iced'] : []));
+    let n = 0;
+    for (const m of opts) {
+      if (n >= nMods) break;
+      if (m === 'iced') { l.iced = true; n++; }
+      else if (m === 'milk') { const c = MILKS.filter((x) => x !== o.milk); if (c.length) { l.milk = rnd(c); n++; } }
+      else if (m === 'syrup') {
+        const have = new Set((o.syrups || []).map((s) => s.name)); const c = SYRUPS.filter((x) => !have.has(x));
+        if (c.length) { l.syrups.push({ name: rnd(c), pumps: level === 'easy' ? null : rnd([null, 1, 2, 3, 4]), q: '' }); n++; }
+      }
+      else if (m === 'syrup_mod' && level !== 'easy' && (o.syrups || []).length) { l.syrups.push({ name: o.syrups[0].name, pumps: null, q: rnd(['Light', 'Extra', 'No']) }); n++; }
+      else if (m === 'shots') { l.shots = Math.min(8, (shotsFor(o, l.size, l.iced) || 1) + 1); n++; }
+      else if (m === 'roast') { const c = actVals('roast'); if (c.length) { l.roast = rnd(c); n++; } }
+      else if (m === 'decaf') { const c = actVals('decaf'); if (c.length) { l.decaf = rnd(c); n++; } }
+      else if (m === 'custom') { const c = (o.custom_ok || []).filter((x) => CUSTOM.includes(x)); if (c.length) { l.custom.push(rnd(c)); n++; } }
+    }
+    return l;
+  }
+  function foodLine(o) { const l = { type: 'food', item: o.item, custom: [] }; const w = (o.custom_ok || []).filter((x) => FOOD_MODS.includes(x)); if (w.length && Math.random() < 0.4) l.custom.push(rnd(w)); return l; }
+  function makeScenario(level, type) {
+    if (window.__nextScenario) { const s = window.__nextScenario; window.__nextScenario = null; return clone(s); }
+    const lv = { easy: 1, normal: 2, hard: 3 }[level];
+    if (type === 'any') type = level === 'easy' ? rnd(['regular', 'regular', 'refill']) : rnd(['regular', 'nickname', 'group', 'unsure', 'modifiers', 'refill']);
+    const ok = (o) => (o.level || 1) <= lv && ITEMS.concat(FOODS).includes(o.item);
+    const all = (L.orderable || []).filter(ok);
+    const drinks = all.filter((o) => o.type !== 'food' && !o.refill), refills = all.filter((o) => o.refill), foods = all.filter((o) => o.type === 'food');
+    const mods = () => level === 'easy' ? rnd([0, 1]) : level === 'normal' ? rnd([2, 3]) : rnd([2, 3, 4]);
+    const lines = [];
+    if (type === 'refill' && refills.length) {
+      lines.push(drinkLine(rnd(refills), level, level === 'easy' ? 0 : 1));
+      if (level !== 'easy' && foods.length && Math.random() < 0.5) lines.push(foodLine(rnd(foods)));
+    } else if (type === 'group') {
+      const who = shuffle(['my friend', 'my coworker', 'my mom', 'my husband', 'my sister']);
+      lines.push(drinkLine(rnd(drinks), level, Math.max(1, mods() - 1), 'me'));
+      lines.push(drinkLine(rnd(drinks), level, Math.max(1, mods() - 1), who[0]));
+      if (level === 'hard' && foods.length && Math.random() < 0.5) lines.push(foodLine(rnd(foods)));
+    } else {
+      const extra = type === 'modifiers' ? 1 : 0;
+      lines.push(drinkLine(rnd(drinks), level, mods() + extra));
+      if (level === 'normal' && foods.length && Math.random() < 0.4) lines.push(foodLine(rnd(foods)));
+      if (level === 'hard') { if (Math.random() < 0.5) lines.push(drinkLine(rnd(drinks), level, mods())); if (foods.length) lines.push(foodLine(rnd(foods))); }
+    }
+    const held = [];
+    if (level !== 'easy') {
+      const can = ['to_go'];
+      if (lines.some((l) => l.type === 'drink' && l.size)) can.push('size');
+      if (lines.some((l) => l.type === 'drink' && R[l.item] && R[l.item].temp === 'both')) can.push('iced');
+      shuffle(can);
+      const n = level === 'normal' ? rnd([0, 1]) : rnd([1, 2]);
+      held.push(...can.slice(0, n));
+    }
+    let change = null;
+    if (level === 'hard') {
+      const i = lines.findIndex((l) => l.type === 'drink');
+      const l = lines[i]; const r = l && R[l.item];
+      if (r && r.temp === 'both') change = { line: i, field: 'iced', first: !l.iced };
+      else if (r && r.sizes && r.sizes.length > 1) change = { line: i, field: 'size', first: rnd(r.sizes.filter((s) => s !== l.size)) };
+    }
+    return { type, lines, to_go: Math.random() < 0.6, held_back: held, change, ask: level !== 'easy' && type !== 'unsure' && Math.random() < 0.5 };
+  }
+  function lineSay(l) {   // the order in words, for text-only visits
+    if (l.type === 'food') return l.item + (l.custom.length ? ' (' + l.custom.join(', ') + ')' : '');
+    const b = [];
+    if (l.milk) b.push(l.milk + ' milk');
+    l.syrups.forEach((s) => b.push(s.q ? s.q + ' ' + s.name : (s.pumps ? s.pumps + ' pumps ' : '') + s.name));
+    if (l.shots != null) b.push(l.shots + ' shots');
+    if (l.roast) b.push(l.roast);
+    if (l.decaf) b.push(l.decaf);
+    if (l.shot_style) b.push(l.shot_style);
+    b.push(...l.custom);
+    return [l.size, l.iced && !(R[l.item] && R[l.item].temp === 'iced') ? 'Iced' : '', l.item].filter(Boolean).join(' ')
+      + (b.length ? ' — ' + b.join(', ') : '') + (l.for && l.for !== 'me' ? ` (for ${l.for})` : '');
+  }
+
+  // ---------- the visit: one customer over Realtime (hands-free, the server hears her turns) ----------
+  let V = { state: 'idle' };
+  const STATUS = {
+    idle: '点「开始」，顾客就会走过来 · Press Start and a customer walks up.',
+    connecting: '顾客走过来了… · A customer is walking up…',
+    customer: '顾客在说话 · The customer is talking',
+    listening: '轮到你了 · Your turn',
+    hearing: '在听你说 · Listening…',
+    checking: '正在核对订单… · Checking the order…',
+    done: '看看核对结果 · Here is the check',
+    text: '文字练习：照着单子按 · Text practice: ring up this order',
+  };
+  function setState(s) {
+    $('counter').dataset.s = s; $('status').textContent = STATUS[s] || '';
+    const live = V.state === 'live';
+    $('btn-done').disabled = !live; $('btn-start').disabled = live || V.state === 'connecting' || V.state === 'checking';
+    ['level', 'type', 'mode', 'voice', 'speed'].forEach((id) => { $(id).disabled = $('btn-start').disabled; });
+    showWords();
+  }
+  function showWords() {
+    const w = $('words'); w.replaceChildren(); w.className = '';
+    if (!V.sc || V.state === 'idle') return;
+    if (V.mode === 'text') {
+      const box = el('span', 'say');
+      box.textContent = V.sc.lines.map(lineSay).join('  ·  ') + '  ·  ' + (V.sc.to_go ? 'To go' : 'For here');
+      return w.appendChild(box);
+    }
+    if (!$('show-words').checked) { w.className = 'hiddenw'; w.textContent = '（文字已隐藏，用耳朵听 · Words hidden: listen）'; return; }
+    const last = [...V.lines].reverse().find((l) => l.who === 'customer' && l.text);
+    w.textContent = last ? last.text : '';
+  }
+  function addLine(who, text) { const l = { who, text, audio: null }; V.lines.push(l); return l; }
+  const send = (ev) => { const c = V.c; if (c && c.dc && c.dc.readyState === 'open') c.dc.send(JSON.stringify(ev)); };
+
+  async function startVisit() {
+    if (['live', 'connecting', 'checking'].includes(V.state)) return;
+    $('review').hidden = true; $('history').hidden = true;
+    resetRegister();
+    const level = $('level').value, type = $('type').value, mode = $('mode').value;
+    V = { state: 'connecting', level, mode, sc: makeScenario(level, type), lines: [], items: {}, c: null, t0: Date.now() };
+    if (mode === 'text') { V.state = 'live'; setState('text'); return; }
+    setState('connecting');
+    try {
+      await connect();
+      V.state = 'live'; setState('listening');
+      send({ type: 'response.create' });   // the customer speaks first
+    } catch (e) {
+      cleanup(); V.state = 'idle'; setState('idle'); toast(e && e.message || CONN_ERR);
+    }
+  }
+  async function connect() {
+    const q = new URLSearchParams({ kind: 'register', level: V.level, tip: 'zh' });
+    if ($('voice').value) q.set('voice', $('voice').value);
+    if ($('speed').value) q.set('speed', $('speed').value);
+    const r = await api('/api/session?' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario: V.sc }) });
+    let j = {}; try { j = await r.json(); } catch {}
+    if (!r.ok || !j.value || !j.calls_url) throw new Error(j.error || CONN_ERR);
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const pc = new RTCPeerConnection();
+    const c = V.c = { pc, mic, track: mic.getAudioTracks()[0], inResp: false, speaking: false, audio: new Audio() };
+    c.audio.autoplay = true;
+    pc.ontrack = (e) => { c.remote = e.streams[0]; c.audio.srcObject = e.streams[0]; };
+    pc.addTrack(c.track, mic);
+    const dc = c.dc = pc.createDataChannel('oai-events');
+    dc.addEventListener('message', (e) => { try { onEvent(c, JSON.parse(e.data)); } catch (err) { console.warn(err); } });
+    const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+    const a = await fetch(j.calls_url, { method: 'POST', body: offer.sdp, headers: { Authorization: 'Bearer ' + j.value, 'Content-Type': 'application/sdp' } }).catch(() => null);
+    if (!a || !a.ok) throw new Error(CONN_ERR);
+    await pc.setRemoteDescription({ type: 'answer', sdp: await a.text() });
+    await new Promise((res, rej) => {
+      if (dc.readyState === 'open') return res();
+      dc.addEventListener('open', res, { once: true });
+      setTimeout(() => rej(new Error(CONN_ERR)), 10000);
+    });
+  }
+  function cleanup() {
+    const c = V.c; if (!c) return;
+    try { c.dc && c.dc.close(); } catch {}
+    try { c.pc && c.pc.close(); } catch {}
+    try { c.mic && c.mic.getTracks().forEach((t) => t.stop()); } catch {}
+    try { c.audio.srcObject = null; } catch {}
+    if (c.rec && c.rec.state !== 'inactive') try { c.rec.stop(); } catch {}
+    V.c = null;
+  }
+  function speaking(c, on) {
+    c.speaking = on;
+    if (on) {
+      if (!$('headset').checked) c.track.enabled = false;   // laptop speakers: don't let the mic hear the customer
+      setState('customer');
+      const line = V.cur;
+      if (line && c.remote && window.MediaRecorder) {   // keep the customer's line for the replay in the review
+        try {
+          const rec = c.rec = new MediaRecorder(c.remote); const chunks = [];
+          rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+          rec.onstop = () => { if (chunks.length) { line.audio = URL.createObjectURL(new Blob(chunks, { type: chunks[0].type || 'audio/webm' })); if (!$('review').hidden && V.entry) showReview(V.entry, V.lines); } };
+          rec.start();
+        } catch {}
+      }
+    } else {
+      if (c.rec && c.rec.state !== 'inactive') try { c.rec.stop(); } catch {}
+      setTimeout(() => { if (V.c === c && !c.speaking && V.state === 'live') c.track.enabled = true; }, 300);
+      if (V.state === 'live') setState('listening');
+      const line = V.cur;
+      if (V.state === 'live' && line && /\b(bye|good one|have a good|take care|see (you|ya))\b/i.test(line.text)) {
+        clearTimeout(V.finishTimer); V.finishTimer = setTimeout(finish, 1500);   // the customer said goodbye: the visit is over
+      }
+    }
+  }
+  function onEvent(c, ev) {
+    if (V.c !== c) return;
+    switch (ev.type) {
+      case 'response.created': c.inResp = true; if (!V.awaitDone) V.cur = addLine('customer', ''); break;
+      case 'response.output_audio_transcript.delta': if (V.cur && !V.awaitDone) { V.cur.text += ev.delta || ''; showWords(); } break;
+      case 'response.output_audio_transcript.done': if (V.cur && !V.awaitDone) { V.cur.text = ev.transcript || V.cur.text; showWords(); } break;
+      case 'output_audio_buffer.started': speaking(c, true); break;
+      case 'output_audio_buffer.stopped': case 'output_audio_buffer.cleared': if (c.speaking) speaking(c, false); break;
+      case 'input_audio_buffer.speech_started': if (V.state === 'live') { clearTimeout(V.finishTimer); setState('hearing'); } break;
+      case 'input_audio_buffer.committed': if (!V.items[ev.item_id]) V.items[ev.item_id] = addLine('me', ''); if (V.state === 'live') setState('listening'); break;
+      case 'conversation.item.input_audio_transcription.completed': {
+        const ln = V.items[ev.item_id] || (V.items[ev.item_id] = addLine('me', ''));
+        ln.text = String(ev.transcript || '').trim(); break;
+      }
+      case 'response.function_call_arguments.done': if (ev.name === 'order_done') gotDone(ev.arguments); break;
+      case 'response.done': {
+        c.inResp = false;
+        const fc = ((ev.response && ev.response.output) || []).find((o) => o.type === 'function_call' && o.name === 'order_done');
+        if (fc) gotDone(fc.arguments);
+        else if (V.awaitDone === 'cancel') requestDone();
+        break;
+      }
+      case 'error': console.warn('realtime error', ev.error); if (V.awaitDone === 'sent') gotDone(null); break;
+    }
+  }
+  function finish() {
+    if (V.state !== 'live') return;
+    clearTimeout(V.finishTimer);
+    V.state = 'checking'; reg.frozen = true; render(); setState('checking');
+    const c = V.c;
+    if (V.mode === 'text' || !c) return complete(null);
+    c.track.enabled = false;
+    V.doneTimer = setTimeout(() => gotDone(null), 15000);
+    if (c.inResp || c.speaking) {   // Done while the customer is talking: stop them, then ask for the report
+      V.awaitDone = 'cancel'; send({ type: 'response.cancel' }); send({ type: 'output_audio_buffer.clear' });
+      setTimeout(() => { if (V.awaitDone === 'cancel') requestDone(); }, 1500);
+    } else requestDone();
+  }
+  function requestDone() {
+    V.awaitDone = 'sent';
+    const prompt = (CFG.register_done_prompt || {}).zh || '';
+    send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: prompt }] } });
+    send({ type: 'response.create', response: { output_modalities: ['text'], tool_choice: { type: 'function', name: 'order_done' } } });
+  }
+  function gotDone(args) {
+    if (V.state !== 'checking' || V.gotDone) return;
+    V.gotDone = true; clearTimeout(V.doneTimer);
+    let d = null; if (args) { try { d = typeof args === 'string' ? JSON.parse(args) : args; } catch {} }
+    complete(d && typeof d === 'object' ? d : null);
+  }
+  function complete(d) {
+    const truth = truthFrom(V.sc, d);
+    const rung = { lines: reg.lines.filter((l) => !isEmptyDraft(l)).map(clone), to_go: reg.toGo };
+    const res = check(truth, rung);
+    const entry = { id: Date.now(), ts: new Date().toISOString(), level: V.level, type: V.sc.type, mode: V.mode, scenario: V.sc, truth, rung,
+      m: res.m, t: res.t, transcript: V.lines.filter((l) => l.text).map((l) => ({ who: l.who, text: l.text })),
+      review: d ? { terms: Array.isArray(d.terms) ? d.terms.slice(0, 8) : [], tip: typeof d.tip === 'string' ? d.tip : '',
+                    better_line: d.better_line && d.better_line.natural ? d.better_line : null } : null };
+    const hist = store.get('history', []); hist.unshift(entry); store.set('history', hist.slice(0, 100));
+    cleanup();
+    V.state = 'done'; V.entry = entry; setState('done');
+    showReview(entry, V.lines);
+  }
+
+  // ---------- the review ----------
+  const sizeWords = () => ['small', 'medium', 'large', 'twelve', 'sixteen', 'twenty'].concat((L.sizes || []).map((x) => x.toLowerCase()));
+  function keywords(f, line) {
+    const r = R[line.item] || {}; const low = (s) => String(s || '').toLowerCase();
+    if (f === 'item') return [line.item, ...(r.say || [])].map(low).map((s) => s.replace(/^(a|an|the) /, ''));
+    if (f === 'size') return [low(line.size), ...sizeWords()];
+    if (f === 'iced') return ['iced', 'ice', 'hot', 'cold', 'warm'];
+    if (f === 'milk') return [low(line.milk), 'milk', 'oat', 'almond', 'soy', 'coconut', 'nonfat', 'skim', 'whole', 'breve'].filter(Boolean);
+    if (f === 'syrups') return [...(line.syrups || []).map((s) => low(s.name)), 'pump', 'syrup', 'sweet'];
+    if (f === 'shots') return ['shot', 'double', 'triple', 'quad', 'extra'];
+    if (f === 'custom') return (line.custom || []).flatMap((c) => low(c).split(/\s+/)).filter((w) => w.length > 2);
+    if (f === 'to_go') return ['to go', 'for here', 'here'];
+    return [low(line[f])].filter(Boolean);
+  }
+  function findQuote(lines, f, line, last) {
+    const cust = lines.filter((l) => l.who === 'customer' && l.text);
+    const kw = keywords(f, line || {}).filter(Boolean);
+    const hits = cust.filter((l) => kw.some((k) => l.text.toLowerCase().includes(k)));
+    return (last ? hits[hits.length - 1] : hits[0]) || null;
+  }
+  function playClip(url, slow) {
+    const a = new Audio(url); a.preservesPitch = true; a.playbackRate = slow ? 0.7 : 1; a.play().catch(() => toast('播放不了 · Can’t play this one'));
+  }
+  function clipButtons(line) {
+    const span = el('span');
+    if (line && line.audio) {
+      const p = el('button', 'mini', '▶ 重听 · Replay'); p.addEventListener('click', () => playClip(line.audio, false));
+      const s = el('button', 'mini', '🐢 慢放 · Slow'); s.addEventListener('click', () => playClip(line.audio, true));
+      span.append(p, s);
+    }
+    return span;
+  }
+  const show = (f, v) => f === 'iced' ? (v ? 'Iced 冰' : 'Hot 热') : (v === '' || v == null ? '—' : String(v));
+  function addPhrase(t) {
+    const list = store.get('phrases', []);
+    if (!list.some((p) => p.said === t.said)) { list.unshift({ said: t.said, means: t.means, zh: t.zh, ts: new Date().toISOString() }); store.set('phrases', list.slice(0, 300)); }
+    toast('已加入复习 · Added to Review');
+  }
+  function showReview(entry, lines) {
+    const box = $('review'); box.replaceChildren(); box.hidden = false; $('history').hidden = true;
+    const res = check(entry.truth, entry.rung);
+    const terms = (entry.review && entry.review.terms) || [];
+    box.appendChild(el('h2', 'summary', `${res.m} of ${res.t} details matched · ${res.m}/${res.t} 一致`));
+    box.appendChild(el('div', 'sub', res.m === res.t ? '全部一致 · Everything matched.'
+      : '标着 “check” 的地方再看看 · Have another look at the lines marked “check”.'));
+    const acts = el('div', 'actions');
+    const next = el('button', 'btn go', '下一位顾客 · Next customer'); next.id = 'btn-next'; next.addEventListener('click', startVisit);
+    const close = el('button', 'btn', '关闭 · Close'); close.addEventListener('click', () => { box.hidden = true; });
+    acts.append(next, close); box.appendChild(acts);
+    const changed = new Set(entry.truth.changed || []);
+    const fieldRows = (table, p, lineIdx) => {
+      for (const x of p.fields) {
+        const tr = el('tr', x.ok ? '' : 'diff'); tr.dataset.field = x.f;
+        tr.append(el('td', 'k', FIELD_NAMES[x.f]), el('td', '', show(x.f, x.want)), el('td', '', p.g || x.got ? show(x.f, x.got) : '—'));
+        const st = el('td', x.ok ? 'ok' : 'chk', x.ok ? '✓' : 'check'); tr.appendChild(st); table.appendChild(tr);
+        if (!x.ok) {
+          const why = el('tr'); const td = el('td'); td.colSpan = 4; const w = el('div', 'why');
+          const isChanged = changed.has(lineIdx + ':' + x.f) || changed.has(lineIdx + ':item');
+          const q = findQuote(lines, x.f, p.t, isChanged || (entry.scenario.change && x.f === entry.scenario.change.field));
+          if (x.want === '' && x.f === 'size' && (R[p.t.item] || {}).sizes && R[p.t.item].sizes.length) w.appendChild(el('div', '', '顾客没说杯型，要问一下 · The customer never said a size: ask “What size?”'));
+          if (q) {
+            const qd = el('div'); qd.append('顾客说 · Customer: ', el('span', 'q', '“' + q.text + '”'), clipButtons(q)); w.appendChild(qd);
+            for (const t of terms.filter((t) => t.said && q.text.toLowerCase().includes(String(t.said).toLowerCase()))) w.appendChild(el('div', '', `“${t.said}” = ${t.means} / ${t.zh}`));
+          }
+          if (x.want !== '' || x.f === 'iced') w.appendChild(el('div', '', '正确按钮 · Right button: ' + show(x.f, x.want)));
+          if (isChanged) w.appendChild(el('div', 'changed', '顾客中途改了说法，以顾客说的为准 · The customer changed this; what they said counts.'));
+          if (w.childNodes.length) { td.appendChild(w); why.appendChild(td); table.appendChild(why); }
+        }
+      }
+    };
+    const head = () => { const t = el('table', 'cmp'); const h = el('tr'); h.append(el('th', '', ''), el('th', '', '顾客点的 · Customer ordered'), el('th', '', '你按的 · You rang up'), el('th', '', '')); t.appendChild(h); return t; };
+    const lineIdx = (t) => entry.truth.lines.indexOf(t);
+    const ordered = [...res.pairs.map((p) => ({ k: 'pair', p })), ...res.missing.map((p) => ({ k: 'missing', p }))].sort((a, b) => a.p.i - b.p.i);
+    for (const { k, p } of ordered) {
+      const sec = el('div', 'pair' + (k === 'missing' ? ' missing' : '')); const ph = el('div', 'ph');
+      ph.append(el('b', '', headline(p.t)), el('span', '', k === 'missing' ? '漏了 · Missing from the register' : (p.g ? '你按的 · Rang: ' + headline(p.g) : '')));
+      sec.appendChild(ph); const t = head(); fieldRows(t, p, lineIdx(p.t)); sec.appendChild(t); box.appendChild(sec);
+    }
+    for (const g of res.extra) {
+      const sec = el('div', 'pair extra'); const ph = el('div', 'ph');
+      ph.append(el('b', '', headline(g) || '（空行 · empty line）'), el('span', 'chk', '多按了 · Extra: the customer didn’t order this'));
+      sec.appendChild(ph); box.appendChild(sec);
+    }
+    if (res.toGo) {
+      const sec = el('div', 'pair'); const t = head();
+      const tr = el('tr', res.toGo.ok ? '' : 'diff'); tr.dataset.field = 'to_go';
+      const tg = (v) => v === true ? 'To Go 外带' : v === false ? 'For Here 堂食' : '—';
+      tr.append(el('td', 'k', FIELD_NAMES.to_go), el('td', '', tg(res.toGo.want)), el('td', '', tg(res.toGo.got)), el('td', res.toGo.ok ? 'ok' : 'chk', res.toGo.ok ? '✓' : 'check'));
+      t.appendChild(tr);
+      if (!res.toGo.ok) {
+        const why = el('tr'); const td = el('td'); td.colSpan = 4; const w = el('div', 'why'); const q = findQuote(lines, 'to_go', {});
+        if (q) { const qd = el('div'); qd.append('顾客说 · Customer: ', el('span', 'q', '“' + q.text + '”'), clipButtons(q)); w.appendChild(qd); }
+        w.appendChild(el('div', '', '正确按钮 · Right button: ' + (res.toGo.want ? 'To Go' : 'For Here')));
+        td.appendChild(w); why.appendChild(td); t.appendChild(why);
+      }
+      sec.appendChild(t); box.appendChild(sec);
+    }
+    if (terms.length) {
+      box.appendChild(el('h3', '', '这次听到的说法 · Words from this visit'));
+      const ul = el('ul', 'terms');
+      for (const t of terms) {
+        const li = el('li'); li.append(el('b', '', `“${t.said}”`), ` = ${t.means} / ${t.zh}`);
+        const add = el('button', 'mini', '加入复习 · Add to Review'); add.dataset.add = t.said; add.addEventListener('click', () => addPhrase(t)); li.appendChild(add);
+        ul.appendChild(li);
+      }
+      box.appendChild(ul);
+    }
+    const rv = entry.review || {};
+    if (rv.better_line || rv.tip) {
+      box.appendChild(el('h3', '', '小建议 · A tip'));
+      const tip = el('div', 'tip');
+      if (rv.better_line) tip.appendChild(el('div', '', `你说 · You said: “${rv.better_line.she_said}” → 更自然 · More natural: “${rv.better_line.natural}”`));
+      if (rv.tip) tip.appendChild(el('div', '', rv.tip));
+      box.appendChild(tip);
+    }
+    if (lines.some((l) => l.text)) {
+      box.appendChild(el('h3', '', '对话 · The conversation'));
+      const ul = el('ul', 'tx');
+      for (const l of lines.filter((l) => l.text)) {
+        const li = el('li'); li.append(el('span', 'who', l.who === 'customer' ? '顾客 · Customer' : '你 · You'), l.text);
+        if (l.who === 'customer') li.appendChild(clipButtons(l));
+        ul.appendChild(li);
+      }
+      box.appendChild(ul);
+    }
+    if (entry.mode === 'text' || !lines.some((l) => l.audio)) {
+      if (entry.mode !== 'text' && lines.some((l) => l.text)) box.appendChild(el('div', 'sub', '录音只保留在这一次 · Recordings are kept for the current visit only.'));
+    }
+  }
+
+  // ---------- history ----------
+  function showHistory() {
+    const box = $('history'); box.replaceChildren(); box.hidden = false; $('review').hidden = true;
+    box.appendChild(el('h2', '', '练习记录 · History'));
+    const close = el('button', 'btn', '关闭 · Close'); close.addEventListener('click', () => { box.hidden = true; });
+    const acts = el('div', 'actions'); acts.appendChild(close); box.appendChild(acts);
+    const hist = store.get('history', []);
+    if (!hist.length) box.appendChild(el('div', 'sub', '还没有记录 · No visits yet.'));
+    const ul = el('ul', 'hist');
+    const lv = { easy: '简单 · Easy', normal: '普通 · Normal', hard: '困难 · Hard' };
+    for (const h of hist) {
+      const li = el('li'); li.dataset.id = String(h.id);
+      li.append(el('span', 'when', new Date(h.ts).toLocaleString()), el('span', '', lv[h.level] || h.level), el('span', '', h.type),
+        el('span', h.m === h.t ? 'ok' : '', `${h.m}/${h.t} 一致`), el('span', 'sub', h.truth.lines.map(headline).join(' · ')));
+      li.addEventListener('click', () => showReview(h, h.transcript || []));
+      ul.appendChild(li);
+    }
+    box.appendChild(ul);
+    const ph = store.get('phrases', []);
+    if (ph.length) {
+      box.appendChild(el('h3', '', '我的复习短语 · My review phrases'));
+      const pl = el('ul', 'terms'); ph.forEach((p) => { const li = el('li'); li.append(el('b', '', `“${p.said}”`), ` = ${p.means} / ${p.zh}`); pl.appendChild(li); });
+      box.appendChild(pl);
+    }
+  }
+
+  // ---------- start-up ----------
+  $('btn-start').addEventListener('click', startVisit);
+  $('btn-done').addEventListener('click', finish);
+  $('btn-history').addEventListener('click', showHistory);
+  for (const id of ['level', 'type', 'mode', 'voice', 'speed']) { $(id).value = store.get(id, $(id).value) || $(id).value; $(id).addEventListener('change', () => store.set(id, $(id).value)); }
+  $('show-words').checked = store.get('showWords', false);
+  $('show-words').addEventListener('change', () => { store.set('showWords', $('show-words').checked); showWords(); });
+  $('headset').checked = store.get('headset', false);
+  $('headset').addEventListener('change', () => store.set('headset', $('headset').checked));
+
+  (async () => {
+    try {
+      const [cfg, lay] = await Promise.all([api('/api/config').then((r) => r.json()), api('/register/layout.json').then((r) => r.json())]);
+      CFG = cfg;
+      for (const v of cfg.voices || []) { const o = el('option', '', v); o.value = v; $('voice').appendChild(o); }
+      $('voice').value = store.get('voice', '') || '';
+      if (!lay || !lay.pages) throw new Error('没有收银机布局 · No register layout');
+      useLayout(lay);
+      if (!cfg.direct) {   // voice needs direct mode (the hosted app, or SHIRLEY_DIRECT=1 on the laptop)
+        const o = $('mode').querySelector('option[value="voice"]'); o.disabled = true; o.textContent = '语音（需要在线版）· Voice (hosted only)';
+        $('mode').value = 'text';
+      }
+      resetRegister(); setState('idle');
+    } catch (e) { $('status').textContent = e.message || String(e); }
+  })();
+
+  // For the tests: the matcher and a way to fix the next scenario.
+  window.__register = { check, truthFrom, effective, reg: () => reg, visit: () => V };
+})();
+</script>
+</body>
+</html>

@@ -69,6 +69,7 @@ A **thin Kotlin shell around a WebView**, not a rewrite in Jetpack Compose.
 | 2 | Profiles | Profile picker (Coach / Buddy); per-profile storage; today's data moves into Coach; no PIN; Backup / Restore | Both profiles on one phone, no data mixing; a backup restores after a reset | **Built 2026-11-29**; offline tests pass. Not yet tried on the phone or the live API. || **Built 2026-11-29**; offline tests pass. Not yet tried on the phone or the live API. |
 | 3 | Buddy | "Why?" persona in English on Realtime mini, its own voice; push to talk; parent transcript view | A parent reviews the first 20 conversations; no unsafe answers; he uses it without help | **Built 2026-11-29**; offline tests pass. Not yet tried on the phone or the live API. || **Built 2026-11-29**; offline tests pass. Not yet tried on the phone or the live API. |
 | 4 | Café role-play (Coach) | "顾客 Customer" mode: Shirley plays a customer with an order from a menu pack, at a chosen difficulty (speed, mumbling, noise, nicknames; American accents only). She answers as the barista. Afterwards a card: what the customer meant, a more natural barista line, the words she missed, ▶ slow replay. Menu words go to Review. | She handles 8 of 10 practice orders at "normal" difficulty, and says it matches real customers | Not started |
+| R | Register practice (laptop) | `register/`: the AI customer orders, she rings it up on an on-screen copy of her work register, the page checks it and reviews the differences (`register/requirements.md`) | About 10 visits in one sitting; Easy near-perfect; each mistake shown clearly | **Built 2026-12-04**, deployed 2026-12-05 (Heroku v18: page, `register` kind, private layout; a live session minted). Voice and speed choices added 2026-12-05; Drink Builder rebuilt from photos of the real register 2026-12-05 (not yet deployed). Offline tests pass. Live visits with her not done yet. |
 | 5 | Two-week pilot | Both profiles in daily use; cost per profile; accent results | Spend within the caps; both still want to use it | Not started |
 | 6 | Keep or return | Decide; if returning, run the return checklist | Decided a week before the window closes | Not started |
 
@@ -85,6 +86,9 @@ spike. The existing coach keeps working throughout.
 - [ ] Spike, before Phase 4: can a Realtime voice hold a fast, casual American delivery when told to? Have her rate a few.
 - [ ] Write the menu pack: a generic café pack in the repo; the chain's real nicknames in `private/packs/`
       (copied in at deploy time, not committed).
+
+- [x] Register practice deployed (2026-12-05, v18).
+- [ ] Register practice: deploy the Drink Builder rebuild; photos of the Milk page, the Food tab and the Cold Foams / More Custom Directions sub-pages; open `/register/?t=…` on the laptop, run ~10 live visits; then tune the levels, the recipe standards in `private/pos/layout.json`, and ask her for the real Food / Milk / Syrup / Custom buttons (requirements Q1).
 
 ## Open questions
 

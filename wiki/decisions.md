@@ -91,3 +91,22 @@ Newest first. Each entry: the decision, why, and what was rejected.
   (both `.env` overrides); one connection per chat, renewed after 10 idle minutes or at 55 minutes, replaying the
   last 12 lines as text; text only, no audio kept, last 200 chats. Existing data moves into Coach once. The backup
   file holds everything except the device token; after a Restore the profile picker shows.
+- **2026-12-04 Register practice (laptop), built.** A separate page, `register/app/index.html`, served by the Heroku
+  app at `/register/` so the token request stays same-origin; a new session kind `register` (`REGISTER_RT_PROMPT`,
+  the `order_done` tool, hands-free server VAD). The page builds the order and sends it as data; the server checks
+  every value against the register layout before it goes into the prompt, so no free text from the page reaches the
+  model. The check runs in the page (deterministic), with recipe standards from the layout; the customer's
+  `order_done` report wins over the plan when they differ. The real layout stays in `private/pos/layout.json`
+  (copied at deploy); a generic sample is tracked for tests. Requirements Q1–Q8 took their defaults; a Text-only
+  mode was added so the register and the check can be practised (and tested) without voice.
+  *Rejected:* a local proxy for tokens (a second token path); folding the register into the phone's `index.html`;
+  letting the model grade the order (not deterministic; the AI's own slips would count against her); tap-to-talk
+  (her hands are on the register).
+- **2026-12-05 Register: voice/speed choices and the real Drink Builder.** The page can fix the customer's voice
+  (default random) and speed (0.8–1.2×, default by level); the server accepts only listed values. The Drink Builder
+  follows photos of the real register: Syrup / Milk / Custom pages switched from the drink fields, the qualifier
+  row (No / Sub / Pumps / Extra / Light) applied to the next key, dark keys for sub-pages. Syrups carry a qualifier
+  (`q`: Light / Extra / No) in the scenario, the `order_done` report and the check. Layout format: `builder`,
+  `submenus`, `food_mods` replace `milks` / `syrups` / `custom`. *Rejected:* per-syrup qualifier menus (not how the
+  register works); guessing the Milk page from scratch (kept the earlier guess until there is a photo).
+

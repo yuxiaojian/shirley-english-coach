@@ -229,6 +229,15 @@ mock mode). Events go to `buddyEvent()`.
    `conversation.item.create` messages (`input_text` for his, `output_text` for Buddy's), so Buddy keeps the context.
 6. stdout (server): one metadata line per Buddy session, as for the other kinds. No transcript reaches the server.
 
+## Register practice (laptop, 2026-12-04)
+
+See `register/README.md`. Server side: `GET /register/` serves `register/app` (deployed as `register-app/`),
+`GET /register/layout.json` the layout in use (`private/pos/layout.json` or `pos-private/layout.json`, else the
+sample), `/api/config` adds `register_*`. `POST /api/session?kind=register&level=…` takes `{"scenario": {...}}`,
+validated by `check_scenario` against the layout (400 `scenario` if anything is off), and mints a session with
+`register_session` (server VAD, far-field noise reduction, transcription, random voice, `REGISTER_SPEED`, the
+`order_done` tool with `tool_choice: none`). Same caps and checks as every kind; one metadata line per session.
+
 ## Prompts
 
 - **`SYSTEM_PROMPT` + `CARD_SCHEMA`** (Translate and Classic Ask). Strict JSON schema: `mode` (translate | polish |
@@ -331,6 +340,14 @@ Voices are the set both speech and Realtime offer: alloy, ash, ballad, coral (de
 - **Never verified against the live API from the build environment.** The first live run is the real test.
   (2026-11-27: the hosted `/api/session` minted real secrets for `translate` and `sayit`, so OpenAI accepts both
   session configs. The WebRTC part from the phone is still untested.)
+
+- **`register/tests/e2e.py`** (2026-12-04): the register page, hosted with the generic sample layout at 1280×800: the
+  token gate, the layout and config, scenario validation (unknown item or milk, no order, bad level, foreign Origin),
+  the screen, the matcher rules (recipe standards, any order, wrong field, missing, extra, standard pumps, to go),
+  ringing up in both tap orders with Copy / Void / Add Shot / Next Drink, Done freezing the register, a voice visit
+  (customer first, hidden words, her transcript, a wrong milk and a missing item in the review with the phrase,
+  中文, the better line and the transcript), the off-script path, goodbye and Done mid-sentence, history and
+  Add to Review, and no order or conversation in stdout. See `register/README.md`.
 
 ## Known limitations
 
